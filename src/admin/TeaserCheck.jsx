@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { putThumbs } from '../lib/photos'
 import { supabase } from '../supabaseClient'
 import MosaicEditor from '../components/MosaicEditor'
 
@@ -8,6 +9,7 @@ function Editor({ photo, toast, onClose, onDone }) {
     const path = `${photo.worker_id}/${Date.now()}-public-admin.jpg`
     const up = await supabase.storage.from('worker-public').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' })
     if (up.error) throw up.error
+    await putThumbs({ pubPath: path, pub: blob })
     const url = supabase.storage.from('worker-public').getPublicUrl(path).data.publicUrl
     const { error } = await supabase.rpc('admin_teaser_replace', { p_photo: photo.photo_id, p_public_url: url })
     if (error) throw error

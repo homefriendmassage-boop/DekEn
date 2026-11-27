@@ -10,6 +10,7 @@ export async function uploadPhoto(userId, { orig, pub }, state) {
   if (a.error) throw a.error
   const b = await supabase.storage.from('worker-public').upload(pubPath, pub, { contentType: 'image/jpeg', cacheControl: '31536000' })
   if (b.error) throw b.error
+  await putThumbs({ origPath, orig, pubPath, pub })
   const url = supabase.storage.from('worker-public').getPublicUrl(pubPath).data.publicUrl
   const { data, error } = await supabase.rpc('attach_photo', { p_state: state, p_public_url: url, p_original_path: origPath })
   if (error) throw error
@@ -33,4 +34,30 @@ export async function shrinkImage(file, maxSide = 1600) {
   c.height = Math.round(bmp.height * k)
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height)
   return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('encode failed'))), 'image/jpeg', 0.85))
+}
+
+
+// ---- list thumbnails (storage egress): a 480 px copy next to every picture, named <file>-thumb.jpg ----
+// The feed cards show a picture about 190 px wide, so they load the thumbnail and fall back to the full file when it does not exist yet
+// (older pictures until the backfill script has run).
+export const THUMB_W = 480
+export const thumbPath = (p) => (p ? p.replace(/\.jpg$/, '-thumb.jpg') : p)
+export const thumbUrl = (u) => (u && /\.jpg$/.test(u) ? u.replace(/\.jpg$/, '-thumb.jpg') : u)
+
+export async function makeThumb(blob, width = THUMB_W) {
+  const bmp = await createImageBitmap(blob)
+  const k = Math.min(1, width / bmp.width)
+  const c = document.createElement('canvas')
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k)
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height)
+  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('thumb'))), 'image/jpeg', 0.8))
+}
+
+// Best effort: a failed thumbnail never fails the upload (the card then simply uses the full picture).
+export async function putThumbs({ origPath, orig, pubPath, pub }) {
+  const up = async (bucket, path, blob) => {
+    if (!path || !blob) return
+    try { await supabase.storage.from(bucket).upload(thumbPath(path), await makeThumb(blob), { contentType: 'image/jpeg', cacheControl: '31536000' }) } catch { /* ignore */ }
+  }
+  await Promise.all([up('worker-originals', origPath, orig), up('worker-public', pubPath, pub)])
 }

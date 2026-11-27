@@ -777,3 +777,7 @@ Run `supabase/migration_083.sql` once, after migration_082, then deploy the Edge
 ## Storage egress, round 1 (front-end only, no SQL)
 
 `src/lib/signed.js` keeps the signed URLs of the private originals in memory and reuses them until 10 minutes before they expire (2 h validity), so the browser cache serves the pictures instead of downloading them again for every feed load; the feed and the detail page share the same URLs. New uploads of photos get `cacheControl` of one year (file names are unique), list thumbnails use `loading="lazy"`. Not changed: the files already stored, the database, the logos (same path, upserted).
+
+## Storage egress, round 2 (thumbnails) — branch `egress-round2`, NOT deployed (Pages deploys only `main`)
+
+No SQL. New uploads also store `<file>-thumb.jpg` (480 px) for both the mosaic and the private original (`putThumbs` in `src/lib/photos.js`); the feed cards load the thumbnail and fall back to the full picture when it does not exist (`HomeFeed.jsx` onError, `App.jsx` thumb). Old pictures get their thumbnails from `scripts/backfill-thumbs.mjs` (dry run by default, only adds files, needs sharp + the service-role key on the owner's own computer). Deleting a picture does not remove its thumbnail (a few KB each). `scripts/feed-smoke.cjs` loads the feed in a browser against a mocked Supabase: thumbnails used, missing thumbnails fall back, no broken images, one batched signing call.

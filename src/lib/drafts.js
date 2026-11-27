@@ -1,5 +1,6 @@
 import { supabase } from '../supabaseClient'
 import { appLink } from './flex'
+import { putThumbs } from './photos'
 
 // Same two files as uploadPhoto(), but under <draft id>/ (the storage policy lets the draft's creator write there).
 export async function uploadDraftPhoto(draftId, { orig, pub }) {
@@ -10,6 +11,7 @@ export async function uploadDraftPhoto(draftId, { orig, pub }) {
   if (a.error) throw a.error
   const b = await supabase.storage.from('worker-public').upload(pubPath, pub, { contentType: 'image/jpeg', cacheControl: '31536000' })
   if (b.error) throw b.error
+  await putThumbs({ origPath, orig, pubPath, pub })
   const url = supabase.storage.from('worker-public').getPublicUrl(pubPath).data.publicUrl
   const { data, error } = await supabase.rpc('draft_attach_photo', { p_draft: draftId, p_public_url: url, p_original_path: origPath })
   if (error) throw error
