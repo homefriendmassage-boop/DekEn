@@ -777,3 +777,7 @@ Run `supabase/migration_083.sql` once, after migration_082, then deploy the Edge
 ## Storage egress, round 1 (front-end only, no SQL)
 
 `src/lib/signed.js` keeps the signed URLs of the private originals in memory and reuses them until 10 minutes before they expire (2 h validity), so the browser cache serves the pictures instead of downloading them again for every feed load; the feed and the detail page share the same URLs. New uploads of photos get `cacheControl` of one year (file names are unique), list thumbnails use `loading="lazy"`. Not changed: the files already stored, the database, the logos (same path, upserted).
+
+## migration_084 + transfer slip for withdrawals
+
+Run `supabase/migration_084.sql` once, after migration_083 (no Edge Function change). Admin -> ถอนเงิน -> รอโอน: each card has an optional "แนบรูปสลิปการโอน" picker. When the admin presses "โอนแล้ว" the picture is uploaded to the private bucket `payout-slips/<requester id>/…` first (if the upload fails nothing is marked as paid), then `admin_withdraw_pay(id, ref, slip_path)` marks the withdrawal paid and posts two messages in the requester's "แชทกับแอดมิน" room: a text with the amount and reference, and an image message (`support_messages.kind = 'image'`, `file_path`). Only that user and the admins can open the file. `supabase/migration_check_056_084.sql` checks which migrations have been run.

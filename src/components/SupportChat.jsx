@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import { useI18n } from '../i18n'
+import { signedUrls } from '../lib/signed'
+import ImageViewer from './ImageViewer'
 
 const ERROR_KEYS = { RATE_LIMIT: 'errRate', BAD_MESSAGE: 'errBadMessage' }
 const errorKey = (msg = '') => Object.entries(ERROR_KEYS).find(([k]) => msg.includes(k))?.[1] ?? 'errGeneric'
@@ -14,12 +16,16 @@ export default function SupportChat({ threadId, title, isAdmin = false, onClose 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const endRef = useRef(null)
+  const [pics, setPics] = useState({})        // file_path -> signed URL (transfer slips sent by the admin)
+  const [zoom, setZoom] = useState(null)
 
   const load = useCallback(async () => {
     const { data } = await supabase.from('support_messages')
-      .select('id, from_admin, kind, body, created_at')
+      .select('id, from_admin, kind, body, file_path, created_at')
       .eq('thread_id', threadId).order('created_at', { ascending: true }).limit(300)
     setMsgs(data ?? [])
+    const files = (data ?? []).filter((m) => m.kind === 'image' && m.file_path).map((m) => m.file_path)
+    if (files.length) signedUrls(files, 'payout-slips').then((u) => setPics((p) => ({ ...p, ...u })))
     supabase.rpc('support_mark_read', { p_thread: threadId }) // fire and forget
   }, [threadId])
 
@@ -72,6 +78,18 @@ export default function SupportChat({ threadId, title, isAdmin = false, onClose 
             if (m.kind === 'system') {
               return <p key={m.id} className="mx-auto max-w-[90%] rounded-xl bg-white/5 px-3 py-2 text-center text-xs text-neutral-300">{m.body}</p>
             }
+            if (m.kind === 'image') {
+              const url = pics[m.file_path]
+              return (
+                <div key={m.id} className={`flex ${m.from_admin === isAdmin ? 'justify-end' : 'justify-start'}`}>
+                  <div className="max-w-[80%] space-y-1">
+                    <p className="text-[11px] text-neutral-400">{m.body}</p>
+                    {url ? <button type="button" onClick={() => setZoom(url)} className="block overflow-hidden rounded-2xl ring-1 ring-white/15 active:scale-95"><img src={url} alt={m.body} loading="lazy" className="max-h-72 w-auto object-contain" /></button>
+                         : <p className="rounded-xl bg-white/5 px-3 py-6 text-center text-xs text-neutral-500">…</p>}
+                  </div>
+                </div>
+              )
+            }
             const mine = m.from_admin === isAdmin
             return (
               <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
@@ -89,6 +107,7 @@ export default function SupportChat({ threadId, title, isAdmin = false, onClose 
           <button disabled={busy || !text.trim()} className="rounded-xl bg-line px-4 font-bold text-black active:scale-95 disabled:opacity-50">{t('send')}</button>
         </form>
       </div>
+      {zoom && <ImageViewer images={[zoom]} alt="slip" onClose={() => setZoom(null)} />}
     </div>
   )
 }

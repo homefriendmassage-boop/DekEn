@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import { promptPayPayload } from '../lib/promptpay'
 import Certificate from '../components/Certificate'
+import { shrinkImage } from '../lib/photos'
 
 const baht = (n) => `${Number(n ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} บาท`
 const SUBS = [['identity', '🪪 ยืนยันตัวตน'], ['idDone', '🪪 ตรวจแล้ว'], ['pending', '💸 รอโอน'], ['paid', '✅ โอนแล้ว'], ['other', 'ปฏิเสธ/ยกเลิก'], ['settings', '⚙️ ตั้งค่า']]
@@ -98,16 +99,35 @@ function WithdrawCard({ w, sub, toast, onDone, onCert }) {
   const [qr, setQr] = useState(null)
   const [rejecting, setRejecting] = useState(false)
   const [reason, setReason] = useState('')
+  const [slip, setSlip] = useState(null)         // the transfer slip picture: goes into the requester's admin chat
+  const [slipUrl, setSlipUrl] = useState(null)
+  const [busy, setBusy] = useState(false)
+  function pickSlip(e) {
+    const f = e.target.files?.[0]
+    if (slipUrl) URL.revokeObjectURL(slipUrl)
+    setSlip(f ?? null); setSlipUrl(f ? URL.createObjectURL(f) : null)
+  }
   async function showQr() {
     if (qr) return setQr(null)
     const QR = await import('qrcode')
     setQr(await QR.toDataURL(promptPayPayload(w.promptpay, Number(w.net)), { width: 300, margin: 2 }))
   }
   async function pay() {
-    if (!window.confirm(`ยืนยันว่าโอน ${baht(w.net)} ให้ ${w.payee_name} แล้ว?`)) return
-    const { error } = await supabase.rpc('admin_withdraw_pay', { p_id: w.id, p_ref: ref })
-    if (error) return toast(errText(error.message))
-    onDone('บันทึกการโอนแล้ว')
+    if (busy) return
+    if (!window.confirm(`ยืนยันว่าโอน ${baht(w.net)} ให้ ${w.payee_name} แล้ว?${slip ? '\nรูปสลิปจะถูกส่งเข้าแชตของผู้ขอถอน' : '\n(ยังไม่ได้แนบรูปสลิป)'}`)) return
+    setBusy(true)
+    let path = null
+    if (slip) {                                            // upload first: if it fails nothing is marked as paid
+      try {
+        path = `${w.user_id}/${w.id}-${Date.now()}.jpg`
+        const up = await supabase.storage.from('payout-slips').upload(path, await shrinkImage(slip, 1400), { contentType: 'image/jpeg' })
+        if (up.error) throw up.error
+      } catch { setBusy(false); return toast('อัปโหลดรูปสลิปไม่สำเร็จ ยังไม่ได้บันทึกการโอน ลองอีกครั้ง') }
+    }
+    const { error } = await supabase.rpc('admin_withdraw_pay', { p_id: w.id, p_ref: ref, p_slip: path })
+    setBusy(false)
+    if (error) { if (path) supabase.storage.from('payout-slips').remove([path]).catch(() => {}); return toast(errText(error.message)) }
+    onDone(path ? 'บันทึกการโอนแล้ว และส่งรูปสลิปเข้าแชตผู้ขอถอนแล้ว' : 'บันทึกการโอนแล้ว')
   }
   async function reject() {
     const { error } = await supabase.rpc('admin_withdraw_reject', { p_id: w.id, p_reason: reason })
@@ -139,7 +159,12 @@ function WithdrawCard({ w, sub, toast, onDone, onCert }) {
           ) : (
             <>
               <label className="block text-sm">เลขอ้างอิงสลิป (หลังโอนแล้ว)<input value={ref} onChange={(e) => setRef(e.target.value)} maxLength={100} placeholder="เช่น 202610301234ABC" className={field} /></label>
-              <div className="grid grid-cols-2 gap-2"><button onClick={() => setRejecting(true)} className="rounded-xl bg-white/10 py-2.5 text-sm font-semibold active:scale-95">ปฏิเสธ</button><button onClick={pay} className="rounded-xl bg-line py-2.5 text-sm font-bold text-black active:scale-95">โอนแล้ว · ออกใบหัก</button></div>
+              <div className="rounded-xl bg-white/5 p-2.5 text-sm">
+                <p className="font-semibold">🧾 แนบรูปสลิปการโอน <span className="text-xs font-normal text-neutral-400">(ส่งเข้าแชตผู้ขอถอนเมื่อกด "โอนแล้ว")</span></p>
+                <input type="file" accept="image/*" onChange={pickSlip} className="mt-2 block w-full text-xs text-neutral-300 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-neutral-100" />
+                {slipUrl && <div className="mt-2 flex items-center gap-3"><img src={slipUrl} alt="สลิป" className="h-24 rounded-lg object-cover ring-1 ring-white/10" /><button type="button" onClick={() => pickSlip({ target: { files: [] } })} className="text-xs text-neutral-400 underline">เอาออก</button></div>}
+              </div>
+              <div className="grid grid-cols-2 gap-2"><button onClick={() => setRejecting(true)} className="rounded-xl bg-white/10 py-2.5 text-sm font-semibold active:scale-95">ปฏิเสธ</button><button onClick={pay} disabled={busy} className="disabled:opacity-50 rounded-xl bg-line py-2.5 text-sm font-bold text-black active:scale-95">โอนแล้ว · ออกใบหัก</button></div>
             </>
           )}
         </>
