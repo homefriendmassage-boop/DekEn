@@ -27,6 +27,7 @@ import MyBookings from './components/MyBookings'
 import { answerResched } from './components/JobSheets'
 import VendorInbox from './components/VendorInbox'
 import { signedUrls as getSignedUrls } from './lib/signed'
+import { thumbPath, thumbUrl } from './lib/photos'
 
 // Mock mode only, when the workers table is empty: lets you click through the UI
 // before running seed SQL. Rank within a category = order in this list.
@@ -330,7 +331,7 @@ export default function App() {
       let rows = data ?? []
       if (rows.length === 0 && session?.isMock && !pos) rows = DEMO_WORKERS.filter((w) => w.category === cat)
 
-      const paths = rows.filter((w) => w.can_view && w.original_path).map((w) => w.original_path)
+      const paths = rows.filter((w) => w.can_view && w.original_path).flatMap((w) => [w.original_path, thumbPath(w.original_path)])   // full picture + its thumbnail (when it exists)
       const signed = paths.length ? await getSignedUrls(paths) : {}      // reused while still valid: the browser keeps the pictures cached
       setSignedUrls(signed)
       setWorkers(rows)
@@ -394,7 +395,7 @@ export default function App() {
     const hasPage = Boolean(agencyId) && agDir.agencies.some((a) => a.id === agencyId)      // only an agency with a paid plan has a page
     // the badge stays on the photo while she belongs to the agency (paid or not) unless the agency hides it; on the agency's own page it is redundant
     const badge = (agDir.badges?.[agencyId] ?? true) && !agencyFilter
-    return { ...w, canView, is_new: newIds.includes(w.user_id), image: full ?? w.profile_image, agency_id: hasPage ? agencyId : null, agency_logo: badge ? w.agency_logo : null, agency_name: badge ? w.agency_name : null }
+    return { ...w, canView, is_new: newIds.includes(w.user_id), image: full ?? w.profile_image, thumb: full ? (signedUrls[thumbPath(w.original_path)] ?? null) : thumbUrl(w.profile_image), agency_id: hasPage ? agencyId : null, agency_logo: badge ? w.agency_logo : null, agency_name: badge ? w.agency_name : null }
   }).filter((w) => !agencyFilter || w.agency_id === agencyFilter)
     // on the agency's own page the girls it placed come first, in its order; the rest keep the daily random order
     .sort((a, b) => (agencyFilter ? (agOrder[a.user_id] ?? 1e9) - (agOrder[b.user_id] ?? 1e9) : 0))

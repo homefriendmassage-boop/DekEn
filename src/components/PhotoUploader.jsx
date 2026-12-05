@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { putThumbs } from '../lib/photos'
 import { supabase } from '../supabaseClient'
 import { useI18n } from '../i18n'
 
@@ -124,6 +125,7 @@ export default function PhotoUploader({ userId, previousOriginal, onUploaded, ta
       if (up1.error) throw up1.error
       const up2 = await supabase.storage.from('worker-public').upload(pubPath, preview.pub, { contentType: 'image/jpeg', cacheControl: '31536000' })
       if (up2.error) throw up2.error
+      await putThumbs({ origPath, orig: preview.orig, pubPath, pub: preview.pub })
 
       const url = supabase.storage.from('worker-public').getPublicUrl(pubPath).data.publicUrl
       // Applicants save onto their pending application; approved providers onto their profile.

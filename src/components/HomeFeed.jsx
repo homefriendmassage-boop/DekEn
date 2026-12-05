@@ -99,7 +99,8 @@ function WorkerCard({ worker: w, onUnlock, onDetail, onAsk, onAgency, unread, is
       <div className="relative aspect-[3/4] w-full overflow-hidden bg-neutral-800">
         {w.image && (
           <img onClick={onPhoto}
-            src={w.image}
+            src={w.thumb ?? w.image}
+            onError={(e) => { if (w.thumb && !e.currentTarget.dataset.fb) { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = w.image } }}    // no thumbnail yet: use the full picture
             alt={locked ? '' : w.display_name}
             loading="lazy"
             draggable={false}

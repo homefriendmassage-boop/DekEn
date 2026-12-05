@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { putThumbs } from '../../lib/photos'
 import { supabase } from '../../supabaseClient'
 import PhotoUploader from '../PhotoUploader'
 import MosaicEditor from '../MosaicEditor'
@@ -50,6 +51,7 @@ export default function AgencyPhotos({ girl, paid, onClose, flash, onChanged }) 
     if (orig) { out.origPath = `${folder}/${ts}.jpg`; const u1 = await supabase.storage.from('worker-originals').upload(out.origPath, orig, { contentType: 'image/jpeg', cacheControl: '31536000' }); if (u1.error) throw u1.error }
     const u2 = await supabase.storage.from('worker-public').upload(out.pubPath, pub, { contentType: 'image/jpeg', cacheControl: '31536000' })
     if (u2.error) { if (out.origPath) supabase.storage.from('worker-originals').remove([out.origPath]).catch(() => {}); throw u2.error }
+    await putThumbs({ origPath: out.origPath, orig, pubPath: out.pubPath, pub })
     out.url = supabase.storage.from('worker-public').getPublicUrl(out.pubPath).data.publicUrl
     return out
   }
