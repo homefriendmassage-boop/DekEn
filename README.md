@@ -784,3 +784,8 @@ Run `supabase/migration_084.sql` once, after migration_083 (no Edge Function cha
 ## Storage egress, round 2 (thumbnails) — branch `egress-round2`, NOT deployed (Pages deploys only `main`)
 
 No SQL. New uploads also store `<file>-thumb.jpg` (480 px) for both the mosaic and the private original (`putThumbs` in `src/lib/photos.js`); the feed cards load the thumbnail and fall back to the full picture when it does not exist (`HomeFeed.jsx` onError, `App.jsx` thumb). Old pictures get their thumbnails from `scripts/backfill-thumbs.mjs` (dry run by default, only adds files, needs sharp + the service-role key on the owner's own computer). Deleting a picture does not remove its thumbnail (a few KB each). `scripts/feed-smoke.cjs` loads the feed in a browser against a mocked Supabase: thumbnails used, missing thumbnails fall back, no broken images, one batched signing call.
+
+## migration_085 — ปุ่มสร้างรูปย่อให้รูปเก่า (ลด Egress)
+
+1. Supabase → SQL Editor → New query → วาง `supabase/migration_085.sql` → Run (ตรวจด้วย `migration_check_056_085.sql` ต้องได้ true ทั้งคู่)
+2. หลัง Pages deploy: แอดมิน → ตรวจรูปตัวอย่าง → "🗜 สร้างรูปย่อให้รูปเก่า" → "เริ่มสร้างรูปย่อ" แล้วเปิดหน้าค้างไว้จนเสร็จ (กดซ้ำได้ ปลอดภัย ข้ามไฟล์ที่มีรูปย่อแล้ว)
