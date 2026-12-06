@@ -789,3 +789,7 @@ No SQL. New uploads also store `<file>-thumb.jpg` (480 px) for both the mosaic a
 
 1. Supabase → SQL Editor → New query → วาง `supabase/migration_085.sql` → Run (ตรวจด้วย `migration_check_056_085.sql` ต้องได้ true ทั้งคู่)
 2. หลัง Pages deploy: แอดมิน → ตรวจรูปตัวอย่าง → "🗜 สร้างรูปย่อให้รูปเก่า" → "เริ่มสร้างรูปย่อ" แล้วเปิดหน้าค้างไว้จนเสร็จ (กดซ้ำได้ ปลอดภัย ข้ามไฟล์ที่มีรูปย่อแล้ว)
+
+## migration_086 — แอดมินเห็นรูปสลิปในหน้า "ตรวจสลิป"
+
+รัน `supabase/migration_086.sql` (ตรวจด้วย `migration_check_056_086.sql` ต้อง true ทั้ง 5 บรรทัด). สลิปที่ส่งเข้าตรวจหลังจากนี้จะมีรูปให้กดขยายดู; รายการเก่าไม่มีรูป (ระบบไม่เคยเก็บ) ให้กด 💬 แชทขอสลิปจากลูกค้า

@@ -5,6 +5,7 @@ import { BANK, LINE_OA_URL, MEMBERSHIP_DAYS, PLAN_META, PROMPTPAY_ID } from '../
 import { promptPayPayload } from '../lib/promptpay'
 import { useI18n } from '../i18n'
 import { decodeSlipQr } from '../lib/slipQr'
+import { shrinkImage } from '../lib/photos'
 
 const TOPUP_CHOICES = [100, 300, 500, 1000]
 const KNOWN_ERRORS = ['SLIP_REJECTED', 'WRONG_RECEIVER', 'AMOUNT_MISMATCH', 'DUPLICATE_SLIP', 'NO_PENDING_INTENT',
@@ -64,6 +65,7 @@ export default function PaymentModal({ kind, tier, upgrade, onClose, onPaid, onO
   const retryTimer = useRef(null)
   const [waiting, setWaiting] = useState(null)   // { n, payload } while the bank has not released the slip and we retry by ourselves
   useEffect(() => () => clearTimeout(retryTimer.current), [])
+  const slipFile = useRef(null)   // the picked slip, kept so it can be shown to the admin if the slip goes to review
   const [review, setReview] = useState(null) // { paid, expected } when the slip was sent to the admin
 
   const create = useCallback(async () => {
@@ -101,6 +103,7 @@ export default function PaymentModal({ kind, tier, upgrade, onClose, onPaid, onO
     if (!file) return
     setError(null)
     setStep('verifying')
+    slipFile.current = file
     let payload = null
     const info = {}
     try { payload = await decodeSlipQr(file, info) } catch (err) { info.error = String(err?.message ?? err).slice(0, 80) }
@@ -111,6 +114,20 @@ export default function PaymentModal({ kind, tier, upgrade, onClose, onPaid, onO
       return setStep('pay')
     }
     return verify(payload, 0)
+  }
+
+  // Best effort: store the slip picture so the admin can see it in "ตรวจสลิป" (the check itself already happened).
+  async function attachSlip() {
+    const f = slipFile.current
+    if (!f) return
+    try {
+      const { data: u } = await supabase.auth.getUser()
+      const uid = u?.user?.id
+      if (!uid) return
+      const path = `${uid}/${Date.now()}.jpg`
+      const up = await supabase.storage.from('review-slips').upload(path, await shrinkImage(f, 1400), { contentType: 'image/jpeg' })
+      if (!up.error) await supabase.rpc('attach_review_slip', { p_path: path })
+    } catch { /* the admin can still chat with the customer */ }
   }
 
   // Ask the server. When the bank has not released the slip yet (Bangkok Bank often takes minutes) keep trying by itself every 15 s for ~3 minutes.
@@ -128,6 +145,7 @@ export default function PaymentModal({ kind, tier, upgrade, onClose, onPaid, onO
       retryTimer.current = setTimeout(() => verify(payload, attempt + 1), 15000)
       return setStep('pay')
     }
+    if (data.code === 'REVIEW_SUBMITTED' || data.code === 'REVIEW_RECEIVER') attachSlip()
     if (data.code === 'REVIEW_SUBMITTED') {
       // Genuine slip to our account, wrong amount: a human decides. Pop up the chat with the admin.
       setReview({ paid: money(data.paid), expected: (data.expected ?? []).map(money).join(' / '), expired: !(data.expected ?? []).length })

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import { PLAN_META, PLANS } from '../config'
 import SupportChat from '../components/SupportChat'
+import ImageViewer from '../components/ImageViewer'
 import { baht, fmtDateTime } from './format'
 
 const FILTERS = [['pending', 'รอตรวจ'], ['approved', 'อนุมัติแล้ว'], ['rejected', 'ไม่อนุมัติ']]
@@ -52,6 +53,12 @@ function Card({ r, toast, onDone, onChat }) {
   const [rejecting, setRejecting] = useState(false)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
+  const [slipUrl, setSlipUrl] = useState(null)
+  const [zoom, setZoom] = useState(false)
+  useEffect(() => {
+    if (!r.file_path) return
+    supabase.storage.from('review-slips').createSignedUrl(r.file_path, 3600).then(({ data }) => setSlipUrl(data?.signedUrl ?? null))
+  }, [r.file_path])
   const requestId = useRef(newId())
   const guard = useRef(false)
   const input = 'w-full rounded-xl bg-white/10 px-3 py-2 text-sm outline-none ring-1 ring-white/10 focus:ring-line'
@@ -94,6 +101,12 @@ function Card({ r, toast, onDone, onChat }) {
           <p className="font-bold">{r.expected?.length ? r.expected.map(baht).join(' / ') : '—'}</p>
         </div>
       </div>
+      {r.file_path
+        ? (slipUrl
+          ? <button type="button" onClick={() => setZoom(true)} className="block w-full"><img src={slipUrl} alt="slip" className="max-h-72 w-full rounded-xl bg-black/30 object-contain" /></button>
+          : <p className="text-xs text-neutral-500">กำลังโหลดรูปสลิป…</p>)
+        : <p className="rounded-xl bg-white/5 p-2 text-xs text-neutral-500">ไม่มีรูปสลิป (ลูกค้าส่งก่อนระบบเก็บรูป หรืออัปโหลดรูปไม่สำเร็จ) กด 💬 แชทเพื่อขอสลิปจากลูกค้า</p>}
+      {zoom && slipUrl && <ImageViewer images={[slipUrl]} alt="slip" onClose={() => setZoom(false)} />}
       {r.intent_kind && (
         <p className="text-xs text-neutral-400">
           ลูกค้าขอ: {r.intent_kind === 'membership' ? `สมาชิก ${PLAN_META[r.intent_tier]?.name ?? ''} ${r.intent_days ?? ''} วัน` : 'เติม Wallet'}
