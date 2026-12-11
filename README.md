@@ -797,3 +797,7 @@ No SQL. New uploads also store `<file>-thumb.jpg` (480 px) for both the mosaic a
 ## migration_087 — ปุ่มสร้างรูปย่อเร็วขึ้น
 
 รัน `supabase/migration_087.sql` ก่อนกดปุ่ม "สร้างรูปย่อให้รูปเก่า" (ฐานข้อมูลบอกเองว่าไฟล์ไหนยังไม่มีรูปย่อ ไม่ต้องไล่ list Storage ที่ช้าและ timeout)
+
+## ลิงก์สมัครแยกประเภท
+
+ต่อท้ายลิงก์สมัคร `?only=apply` ด้วย `&type=night` (ชงเหล้า/ENT/PR ร้าน) หรือ `&type=spa` (หมอนวด/สปา VIP) จะเปิดฟอร์มประเภทนั้นทันที ไม่ผ่านหน้าเลือกประเภท

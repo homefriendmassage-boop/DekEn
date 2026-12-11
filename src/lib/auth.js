@@ -109,7 +109,15 @@ export function captureOnlyParam() {
     }
   }
   try { if (v === 'apply') sessionStorage.setItem('apply_only', '1') } catch { /* storage blocked */ }
+  // &type=night | spa -> open that application form directly (night = bartender / ENT / PR, spa = masseuse / spa)
+  let ty = params.get('type')
+  if (!ty) {
+    const state = params.get('liff.state')
+    if (state) { const q = state.indexOf('?'); ty = new URLSearchParams(q >= 0 ? state.slice(q) : state).get('type') }
+  }
+  try { if (ty === 'night' || ty === 'spa') sessionStorage.setItem('apply_group', ty) } catch { /* storage blocked */ }
 }
+export const presetApplyGroup = () => { try { const g = sessionStorage.getItem('apply_group'); return g === 'night' || g === 'spa' ? g : null } catch { return null } }
 export const isApplyOnly = () => { try { return sessionStorage.getItem('apply_only') === '1' } catch { return false } }
 export const clearApplyOnly = () => { try { sessionStorage.removeItem('apply_only') } catch { /* storage blocked */ } }
 export function takeDraftIntent() {

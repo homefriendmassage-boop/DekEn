@@ -6,7 +6,7 @@ import PhotoManager from './PhotoManager'
 import AgeProof from './AgeProof'
 import { uploadPhoto } from '../lib/photos'
 import WorkerFields, { GROUP_CATEGORIES, emptyProfile, groupOf, profileFromRow, profileToPayload, validateProfile } from './WorkerFields'
-import { clearAgencyCode, getAgencyCode } from '../lib/auth'
+import { clearAgencyCode, getAgencyCode, presetApplyGroup } from '../lib/auth'
 import { logoUrl } from '../lib/logo'
 
 const EMPTY = { display_name: '', categories: [], price: '', province: '', district: '', nearby: '', phone: '', line_id: '', note: '' }
@@ -25,7 +25,7 @@ export default function WorkerApply({ userId, defaultName }) {
   const [form, setForm] = useState({ ...EMPTY, display_name: defaultName ?? '' })
   const [busy, setBusy] = useState(false)
   const [prof, setProf] = useState(emptyProfile)
-  const [grp, setGrp] = useState(null)          // night (bartender / ENT) or spa (masseuse / spa): two separate forms
+  const [grp, setGrp] = useState(presetApplyGroup)          // night (bartender / ENT) or spa (masseuse / spa): two separate forms
   const [terms, setTerms] = useState(false)
   const [photos, setPhotos] = useState([])     // my_photos() rows (an existing application)
   const [local, setLocal] = useState([])       // pictures picked before the application exists
@@ -41,7 +41,7 @@ export default function WorkerApply({ userId, defaultName }) {
       .eq('user_id', userId).order('created_at', { ascending: false }).limit(1)
     const row = data?.[0] ?? null
     setApp(row)
-    if (row) { setForm(toForm(row)); setProf(profileFromRow(row)); setGrp(row.status === 'pending' ? groupOf(row.categories) : null) } // pending: edit it; rejected: prefill a fresh attempt
+    if (row) { setForm(toForm(row)); setProf(profileFromRow(row)); setGrp(row.status === 'pending' ? groupOf(row.categories) : presetApplyGroup()) } // pending: edit it; rejected: prefill a fresh attempt
     if (row?.status === 'pending') { const ph = await supabase.rpc('my_photos'); setPhotos(ph.data ?? []) }
     setLoading(false)
   }, [userId])
