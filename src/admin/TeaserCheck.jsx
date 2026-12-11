@@ -33,14 +33,22 @@ function ThumbBackfill({ toast }) {
     // which thumbnails exist already: one listing per folder
     const have = new Set()
     const folders = [...new Set(files.map((f) => `${f.bucket}|${dir(f.path)}`))]
-    for (const fo of folders) {
-      const [b, d] = fo.split('|')
-      for (let off = 0; ; off += 1000) {
-        const { data: l } = await supabase.storage.from(b).list(d, { limit: 1000, offset: off })
-        ;(l ?? []).forEach((x) => have.add(`${b}/${d}/${x.name}`))
-        if (!l || l.length < 1000) break
+    setSt({ total: files.length, todo: 0, done: 0, failed: 0, running: true, phase: `กำลังตรวจรูปย่อที่มีอยู่แล้ว (0/${folders.length} โฟลเดอร์)` })
+    let scanned = 0
+    const fq = [...folders]
+    const scan = async () => {
+      for (let fo = fq.shift(); fo; fo = fq.shift()) {
+        const [b, d] = fo.split('|')
+        for (let off = 0; ; off += 1000) {
+          const { data: l } = await supabase.storage.from(b).list(d, { limit: 1000, offset: off })
+          ;(l ?? []).forEach((x) => have.add(`${b}/${d}/${x.name}`))
+          if (!l || l.length < 1000) break
+        }
+        scanned += 1
+        setSt({ total: files.length, todo: 0, done: 0, failed: 0, running: true, phase: `กำลังตรวจรูปย่อที่มีอยู่แล้ว (${scanned}/${folders.length} โฟลเดอร์)` })
       }
     }
+    await Promise.all([scan(), scan(), scan(), scan(), scan(), scan()])
     const todo = files.filter((f) => !have.has(`${f.bucket}/${thumbPath(f.path)}`))
     let done = 0, failed = 0
     setSt({ total: files.length, todo: todo.length, done, failed, running: true })
@@ -66,6 +74,7 @@ function ThumbBackfill({ toast }) {
       <p className="font-semibold">🗜 สร้างรูปย่อให้รูปเก่า (ลดการใช้ Egress)</p>
       <p className="text-xs text-neutral-400">สร้างไฟล์รูปย่อขนาดเล็กไว้ข้างรูปเดิม ไม่แก้ไม่ลบรูปเดิม กดซ้ำได้ ระบบข้ามรูปที่มีรูปย่อแล้ว · ใช้เวลาตามจำนวนรูป ค้างหน้านี้ไว้จนเสร็จ</p>
       <button onClick={run} disabled={st?.running} className="rounded-xl bg-line px-4 py-2 font-bold text-black disabled:opacity-50 active:scale-95">{st?.running ? 'กำลังสร้าง…' : 'เริ่มสร้างรูปย่อ'}</button>
+      {st?.phase && <p className="text-xs text-amber-300">{st.phase}</p>}
       {st && <p className="text-xs text-neutral-300">ไฟล์ทั้งหมด {st.total} · ต้องสร้าง {st.todo} · สร้างแล้ว {st.done}{st.failed ? ` · ไม่สำเร็จ ${st.failed}` : ''}{!st.running && st.todo === 0 ? ' · ครบแล้ว ไม่มีอะไรต้องสร้าง' : ''}</p>}
     </div>
   )
