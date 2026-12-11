@@ -30,26 +30,8 @@ function ThumbBackfill({ toast }) {
     const { data, error } = await supabase.rpc('admin_photo_files')
     if (error) { setSt(null); return toast('ดึงรายการรูปไม่สำเร็จ (รัน migration_085 หรือยัง?)') }
     const files = data ?? []
-    // which thumbnails exist already: one listing per folder
-    const have = new Set()
-    const folders = [...new Set(files.map((f) => `${f.bucket}|${dir(f.path)}`))]
-    setSt({ total: files.length, todo: 0, done: 0, failed: 0, running: true, phase: `กำลังตรวจรูปย่อที่มีอยู่แล้ว (0/${folders.length} โฟลเดอร์)` })
-    let scanned = 0
-    const fq = [...folders]
-    const scan = async () => {
-      for (let fo = fq.shift(); fo; fo = fq.shift()) {
-        const [b, d] = fo.split('|')
-        for (let off = 0; ; off += 1000) {
-          const { data: l } = await supabase.storage.from(b).list(d, { limit: 1000, offset: off })
-          ;(l ?? []).forEach((x) => have.add(`${b}/${d}/${x.name}`))
-          if (!l || l.length < 1000) break
-        }
-        scanned += 1
-        setSt({ total: files.length, todo: 0, done: 0, failed: 0, running: true, phase: `กำลังตรวจรูปย่อที่มีอยู่แล้ว (${scanned}/${folders.length} โฟลเดอร์)` })
-      }
-    }
-    await Promise.all([scan(), scan(), scan(), scan(), scan(), scan()])
-    const todo = files.filter((f) => !have.has(`${f.bucket}/${thumbPath(f.path)}`))
+    // the database already leaves out the pictures that have a thumbnail (migration_087)
+    const todo = files
     let done = 0, failed = 0
     setSt({ total: files.length, todo: todo.length, done, failed, running: true })
     const queue = [...todo]
