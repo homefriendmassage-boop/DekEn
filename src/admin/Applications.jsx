@@ -26,7 +26,8 @@ export default function Applications({ onChanged, toast }) {
 
   const load = useCallback(async () => {
     setRows(null)
-    const { data, error } = await supabase.rpc('admin_list_applications', { p_status: status, p_q: qSent.trim() || null })
+    let { data, error } = await supabase.rpc('admin_list_applications', { p_status: status, p_q: qSent.trim() || null })
+    if (error && !qSent.trim()) ({ data, error } = await supabase.rpc('admin_list_applications', { p_status: status }))      // migration_089 not run yet: the old list still works
     if (error) { toast('โหลดไม่สำเร็จ'); return setRows([]) }
     setRows(data ?? [])
     const ids = [...new Set((data ?? []).map((r) => r.user_id).filter(Boolean))]
