@@ -9,7 +9,7 @@ import ImageViewer from '../components/ImageViewer'
 import { useI18n } from '../i18n'
 import { inviteBubble } from '../lib/flex'
 import { applyLink } from '../lib/drafts'
-import WorkerFields, { GROUP_CATEGORIES, groupOf, profileFromRow, profileToPayload, validateProfile } from '../components/WorkerFields'
+import WorkerFields, { GROUP_CATEGORIES, emptyProfile, groupOf, profileFromRow, profileToPayload, validateProfile } from '../components/WorkerFields'
 
 const CAT = { bartender: 'ชงเหล้า', ent: 'ENT', pr: 'PR ร้าน', masseuse: 'หมอนวด', spa: 'สปา VIP' }
 const FILTERS = [['pending', 'รอตรวจ'], ['approved', 'อนุมัติแล้ว'], ['rejected', 'ไม่ผ่าน']]
@@ -241,7 +241,7 @@ const field = 'mt-1 w-full rounded-xl bg-white/10 px-3 py-2.5 text-base outline-
 
 // The admin corrects an applicant's data at any time, also after approval (then the live profile is updated too).
 function EditModal({ a, onClose, onSaved, toast }) {
-  const grp = a.grp ?? groupOf(a.categories)
+  const [grp, setGrp] = useState(a.grp ?? groupOf(a.categories))      // changing it moves her to the other group (night <-> spa)
   const [form, setForm] = useState({
     display_name: a.display_name ?? '', categories: a.categories ?? [], province: a.province ?? '', district: a.district ?? '',
     nearby: a.nearby ?? '', phone: a.phone ?? '', line_id: a.line_id ?? '', note: a.note ?? '',
@@ -250,6 +250,13 @@ function EditModal({ a, onClose, onSaved, toast }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+  function moveTo(g) {
+    if (g === grp) return
+    if (!window.confirm(`ย้ายน้องคนนี้ไปกลุ่ม "${g === 'spa' ? 'หมอนวด / สปา VIP' : 'ชงเหล้า / ENT / PR ร้าน'}" ?\nต้องเลือกประเภทงานและกรอกราคาของกลุ่มใหม่อีกครั้ง (ข้อมูลส่วนตัว รูป และสังกัดไม่เปลี่ยน) การบันทึกจะย้ายเธอไปแสดงในกลุ่มใหม่ทันที`)) return
+    setGrp(g)
+    setForm((f) => ({ ...f, categories: [] }))
+    setProf((x) => ({ ...emptyProfile(), gender: x.gender, age: x.age, height_cm: x.height_cm, weight_kg: x.weight_kg, measurements: x.measurements, about: x.about, loc: x.loc, locVerified: x.locVerified, province: x.province }))
+  }
   const toggle = (c) => setForm((f) => ({ ...f, categories: f.categories.includes(c) ? f.categories.filter((x) => x !== c) : [...f.categories, c] }))
 
   async function save() {
@@ -278,6 +285,15 @@ function EditModal({ a, onClose, onSaved, toast }) {
         <div className="flex items-center justify-between"><h2 className="text-lg font-bold">✏️ แก้ไข: {a.display_name}</h2><button onClick={onClose} className="rounded-full bg-white/10 px-3 py-1 text-sm">✕</button></div>
         {a.status === 'approved' && <p className="rounded-xl bg-amber-400/10 p-2 text-xs text-amber-200">ใบสมัครนี้อนุมัติแล้ว การบันทึกจะอัปเดตโปรไฟล์ที่ลูกค้าเห็นด้วย และส่งข้อความแจ้งน้อง (รูปแก้ในหน้านี้ไม่ได้)</p>}
         <label className="block text-sm">ชื่อที่แสดง<input maxLength={40} value={form.display_name} onChange={set('display_name')} className={field} /></label>
+        <fieldset>
+          <legend className="text-sm">ย้ายกลุ่ม (ฝั่ง OA)</legend>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {[['night', '🍸 ชงเหล้า / ENT / PR'], ['spa', '💆 หมอนวด / สปา VIP']].map(([g, label]) => (
+              <button type="button" key={g} onClick={() => moveTo(g)} aria-pressed={grp === g}
+                className={`rounded-xl px-2 py-2 text-sm font-semibold ring-1 ${grp === g ? 'bg-line text-black ring-line' : 'bg-white/10 ring-white/15'}`}>{grp === g ? '✓ ' : ''}{label}</button>
+            ))}
+          </div>
+        </fieldset>
         <fieldset>
           <legend className="text-sm">ประเภทงาน</legend>
           <div className="mt-2 flex flex-wrap gap-2">
