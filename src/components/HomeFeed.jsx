@@ -15,23 +15,34 @@ import { AgencyStrip } from './AgencyStrip'
  *  - !can_view : public teaser (the worker's own face-mosaicked photo) + lock + Unlock button
  * The browser never receives the full photo of a worker it isn't allowed to see.
  */
-export default function HomeFeed({ workers, category, tier, loading, onBook, onUnlock, onAsk, unreadByWorker = {}, agencies = [], onAgency, header = null, meId, nearOn, nearBusy, onToggleNear }) {
-  const { t } = useI18n()
-  const freeCategory = MIN_TIER[category] === 0
+export default function HomeFeed({ workers, category, tier, loading, onBook, onUnlock, onAsk, unreadByWorker = {}, agencies = [], onAgency, header = null, meId, nearOn, nearBusy, onToggleNear, groupCats = null, footer = null }) {
+  const { t, catName } = useI18n()
+  const cats = groupCats ?? [category]          // a whole group (several categories, filter chips) or one category
+  const freeCategory = cats.every((c) => MIN_TIER[c] === 0)
+  const [cat, setCat] = useState('')
   const [province, setProvince] = useState('')
   const provinces = [...new Set(workers.map((w) => w.province).filter(Boolean))].sort()
   const [gender, setGender] = useState('')
-  const shown = workers.filter((w) => (!province || w.province === province) && (!gender || w.gender === gender))
+  const shown = workers.filter((w) => (!province || w.province === province) && (!gender || w.gender === gender) && (!cat || (w.categories ?? [w.category]).includes(cat)))
   const [detail, setDetail] = useState(null)
   const [viewer, setViewer] = useState(null)      // { url, name } : the clear photo in full size
 
   return (
     <div>
       {header}
-      {!header && onAgency && <AgencyStrip agencies={agencies} category={category} onOpen={onAgency} />}
+      {!header && onAgency && <AgencyStrip agencies={agencies} category={groupCats ?? category} onOpen={onAgency} />}
       {tier === 0 && freeCategory && (
         <div className="mx-3 mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-200 sm:text-sm">
           🔒 {t('freeLimitNote', { n: FREE_RANK_LIMIT })}
+        </div>
+      )}
+
+      {groupCats && (
+        <div className="flex gap-2 overflow-x-auto px-3 pt-3" role="group">
+          {[['', t('catAll')], ...groupCats.map((c) => [c, catName(c)])].map(([c, label]) => (
+            <button key={c || 'all'} type="button" aria-pressed={cat === c} onClick={() => setCat(c)}
+              className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold ring-1 active:scale-95 ${cat === c ? 'bg-line text-black ring-line' : 'bg-white/10 ring-white/10'}`}>{label}</button>
+          ))}
         </div>
       )}
 
@@ -67,17 +78,19 @@ export default function HomeFeed({ workers, category, tier, loading, onBook, onU
       ) : (
         <ul className="grid grid-cols-2 gap-3 p-3 sm:grid-cols-3 sm:gap-4">
           {shown.map((w) => (
-            <WorkerCard key={w.user_id} worker={w} onUnlock={onUnlock} onDetail={() => setDetail(w)} onAsk={() => onAsk(w)} onAgency={() => onAgency?.(w.agency_id)} unread={unreadByWorker[w.user_id] ?? 0} isMe={w.user_id === meId} paidGroup={MIN_TIER[category] > 0}
-              onPhoto={() => (w.canView ? w.image && setViewer({ url: w.image, name: w.display_name }) : onUnlock())} />
+            <WorkerCard key={w.user_id} worker={w} onUnlock={() => onUnlock(w.category)} onDetail={() => setDetail(w)} onAsk={() => onAsk(w)} onAgency={() => onAgency?.(w.agency_id)} unread={unreadByWorker[w.user_id] ?? 0} isMe={w.user_id === meId} paidGroup={MIN_TIER[w.category ?? category] > 0}
+              onPhoto={() => (w.canView ? w.image && setViewer({ url: w.image, name: w.display_name }) : onUnlock(w.category))} />
           ))}
         </ul>
       )}
+
+      {footer}
 
       {viewer && <ImageViewer images={[viewer.url]} alt={viewer.name} onClose={() => setViewer(null)} />}
 
       {detail && (
         <WorkerDetail worker={detail} isMe={detail.user_id === meId} onClose={() => setDetail(null)} onAgency={onAgency && detail.agency_id ? () => { const id = detail.agency_id; setDetail(null); onAgency(id) } : undefined}
-          onUnlock={() => { setDetail(null); onUnlock() }}
+          onUnlock={() => { setDetail(null); onUnlock(detail.category) }}
           onBook={() => { const w = detail; setDetail(null); onBook(w) }}
           onAsk={() => { const w = detail; setDetail(null); onAsk(w) }} />
       )}

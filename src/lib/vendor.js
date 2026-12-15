@@ -1,5 +1,6 @@
 import { supabase } from '../supabaseClient'
 import { LIFF_ID, USE_MOCK_LIFF } from '../config'
+import { oaLiffId } from './oa'
 
 // A "vendor" is a seller with his own LINE Official Account + LIFF app. His LIFF endpoint is our app with ?vendor=<id>, so every
 // customer who opens HIS link is logged in through HIS LIFF (and becomes his customer). Without the parameter we are the central app.
@@ -41,7 +42,7 @@ export async function resolveVendor() {
 }
 
 export const getVendor = () => current
-export const getActiveLiffId = () => current?.liff_id ?? LIFF_ID
+export const getActiveLiffId = () => current?.liff_id ?? oaLiffId() ?? LIFF_ID
 // One LINE Provider for every seller: the same account works in every seller's LIFF. Only sessions made by the old per-seller
 // accounts ('<seller>:<LINE id>') have to be replaced.
 export function sessionMatches(session) {

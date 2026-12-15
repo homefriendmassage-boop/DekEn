@@ -49,14 +49,20 @@ Deno.serve(async (req) => {
       vendorId = v.id
     }
 
-    // 1) Let LINE verify the token (signature, expiry, audience).
-    const verify = await fetch('https://api.line.me/oauth2/v2.1/verify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ id_token: idToken, client_id: channelId }),
-    })
-    if (!verify.ok) throw new Error('Invalid LINE token')
-    const { sub, name } = await verify.json()
+    // 1) Let LINE verify the token (signature, expiry, audience). We have two Official Accounts (two LINE Login channels in ONE
+    //    Provider): the token may come from either. The vendor case keeps its single channel.
+    const channels = vendorId ? [channelId] : [channelId, Deno.env.get('LINE_CHANNEL_ID_2') ?? '2009139681']
+    let verified: { sub: string; name?: string } | null = null
+    for (const cid of channels) {
+      const verify = await fetch('https://api.line.me/oauth2/v2.1/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ id_token: idToken, client_id: cid }),
+      })
+      if (verify.ok) { verified = await verify.json(); break }
+    }
+    if (!verified) throw new Error('Invalid LINE token')
+    const { sub, name } = verified
 
     // 2) Deterministic credentials per LINE user (the same account through every seller's LIFF).
     const lineUserId = sub

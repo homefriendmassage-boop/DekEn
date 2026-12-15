@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from './supabaseClient'
 import { takeJobAction, signIn, takeOpenIntent, takeWorkerIntent, takeChatIntent, takeDraftIntent, takeJobIntent, takeSupportIntent, getAgencyCode, isApplyOnly, clearApplyOnly, takeAgencyPageIntent } from './lib/auth'
 import { getPosition } from './lib/geo'
-import { CATEGORIES, MIN_TIER, PLAN_META, canViewWorker, suspensionOf, tierOf } from './config'
+import { CATEGORIES, GROUPS, MIN_TIER, PLAN_META, canViewWorker, suspensionOf, tierOf } from './config'
 import { LangSwitcher, useI18n } from './i18n'
 import SellerPanel from './components/SellerPanel'
 import ShareModal from './components/ShareModal'
@@ -10,6 +10,7 @@ import Header from './components/Header'
 import logo from './assets/dekn-logo.jpg'
 import CategoryPicker from './components/CategoryPicker'
 import HomeFeed from './components/HomeFeed'
+import { getOaMode, mergeRanked, openOtherOa } from './lib/oa'
 import BookingModal from './components/BookingModal'
 import MembershipModal from './components/MembershipModal'
 import { AgencyHeader } from './components/AgencyStrip'
@@ -67,6 +68,7 @@ export default function App() {
   const [workerTab, setWorkerTab] = useState('self')   // inside the provider side: self | agency
   const [view, setView] = useState('categories')   // categories | feed | worker | agency
   const [category, setCategory] = useState(null)
+  const oaMode = getOaMode()                       // 'night' | 'spa' | null: which Official Account opened the app
   const [workers, setWorkers] = useState([])
   const [signedUrls, setSignedUrls] = useState({})     // original_path -> signed URL
   const [feedLoading, setFeedLoading] = useState(false)
@@ -295,6 +297,7 @@ export default function App() {
     showToast(t('paySuccessMembership', { plan: PLAN_META[planTier].name }))
     await loadMe()
     if (view === 'feed') loadFeed(category)
+    else if (view === 'categories' && oaMode) loadFeed(oaMode)
   }
 
   // Customers accept the terms once (20+, no contact exchange, chats may be reviewed after a complaint)
@@ -324,12 +327,14 @@ export default function App() {
     setWorkers([])
     try {
       const pos = nearRef.current
-      const { data, error } = pos
-        ? await supabase.rpc('list_workers_near', { p_lat: pos.lat, p_lng: pos.lng, p_radius_km: 50, p_category: cat })
-        : await supabase.rpc('list_workers', { p_category: cat })
-      if (error) throw error
-      let rows = data ?? []
-      if (rows.length === 0 && session?.isMock && !pos) rows = DEMO_WORKERS.filter((w) => w.category === cat)
+      const cats = GROUPS[cat] ?? [cat]                 // a group (night / spa) = several categories merged into one list
+      const results = await Promise.all(cats.map((c) => (pos
+        ? supabase.rpc('list_workers_near', { p_lat: pos.lat, p_lng: pos.lng, p_radius_km: 50, p_category: c })
+        : supabase.rpc('list_workers', { p_category: c }))))
+      const failed = results.find((r) => r.error)
+      if (failed) throw failed.error
+      let rows = cats.length === 1 ? (results[0].data ?? []) : mergeRanked(results.map((r) => r.data ?? []), !!pos)
+      if (rows.length === 0 && session?.isMock && !pos) rows = DEMO_WORKERS.filter((w) => cats.includes(w.category))
 
       const paths = rows.filter((w) => w.can_view && w.original_path).flatMap((w) => [w.original_path, thumbPath(w.original_path)])   // full picture + its thumbnail (when it exists)
       const signed = paths.length ? await getSignedUrls(paths) : {}      // reused while still valid: the browser keeps the pictures cached
@@ -342,13 +347,19 @@ export default function App() {
     setFeedLoading(false)
   }, [session?.isMock]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Home of an Official Account = its whole group in one list (filter chips inside); the old 3-tile picker stays only when no OA is known.
+  useEffect(() => {
+    if (phase === 'ready' && oaMode && view === 'categories') loadFeed(oaMode)
+  }, [phase, oaMode, view, loadFeed])
+
   async function toggleNear() {
-    if (nearOn) { nearRef.current = null; setNearOn(false); return loadFeed(category) }
+    const feedKey = view === 'categories' && oaMode ? oaMode : category
+    if (nearOn) { nearRef.current = null; setNearOn(false); return loadFeed(feedKey) }
     setNearBusy(true)
     try {
       nearRef.current = await getPosition()
       setNearOn(true)
-      await loadFeed(category)
+      await loadFeed(feedKey)
     } catch {
       nearRef.current = null
       showToast(t('nearDenied'))
@@ -500,7 +511,7 @@ export default function App() {
 
       {view === 'categories' && (
         <>
-          <Header {...headerProps} title={t('categories')} />
+          <Header {...headerProps} title={oaMode ? t(oaMode === 'spa' ? 'groupSpa' : 'groupNight') : t('categories')} />
           {replyNotice}
           <div className="space-y-2 px-4 pt-3">
             {session.vendor && <p className="text-center text-xs font-semibold text-amber-300">🏪 {t('viaVendor', { name: session.vendor.name })}</p>}
@@ -540,7 +551,30 @@ export default function App() {
               )
             })()}
           </div>
-          <CategoryPicker tier={viewTier} onPick={openCategory} />
+          {oaMode ? (
+            <HomeFeed
+              workers={feedRows}
+              category={oaMode}
+              groupCats={GROUPS[oaMode]}
+              tier={tier}
+              loading={feedLoading}
+              onBook={setSelected}
+              onUnlock={(c) => { setMembershipMin(MIN_TIER[c] ?? 0); setShowMembership(true) }}
+              nearOn={nearOn} nearBusy={nearBusy} onToggleNear={toggleNear}
+              onAsk={askWorker}
+              unreadByWorker={unreadByWorker}
+              agencies={agDir.agencies}
+              onAgency={openAgency}
+              meId={me?.id}
+              footer={(
+                <div className="px-3 pb-6">
+                  <button onClick={() => openOtherOa(oaMode)} className="w-full rounded-xl bg-white/10 py-3 text-sm font-bold ring-1 ring-white/15 active:scale-95">
+                    {t(oaMode === 'spa' ? 'switchToNight' : 'switchToSpa')}
+                  </button>
+                </div>
+              )}
+            />
+          ) : <CategoryPicker tier={viewTier} onPick={openCategory} />}
         </>
       )}
 
@@ -554,7 +588,7 @@ export default function App() {
             tier={tier}
             loading={feedLoading}
             onBook={setSelected}
-            onUnlock={() => { setMembershipMin(MIN_TIER[category] ?? 0); setShowMembership(true) }}
+            onUnlock={(c) => { setMembershipMin(MIN_TIER[c ?? category] ?? 0); setShowMembership(true) }}
             nearOn={nearOn} nearBusy={nearBusy} onToggleNear={toggleNear}
             onAsk={askWorker}
             unreadByWorker={unreadByWorker}
@@ -669,7 +703,7 @@ export default function App() {
       {pay && (
         <PaymentModal kind={pay.kind} tier={pay.tier} upgrade={pay.upgrade} onClose={() => setPay(null)} onOpenSupport={openSupport}
           onSwitchTopup={() => setPay({ kind: 'wallet_topup' })}
-          onPaid={() => { loadMe(); if (view === 'feed') loadFeed(category) }} />
+          onPaid={() => { loadMe(); if (view === 'feed') loadFeed(category); else if (view === 'categories' && oaMode) loadFeed(oaMode) }} />
       )}
 
       {support && (

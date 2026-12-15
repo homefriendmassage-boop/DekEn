@@ -20,6 +20,14 @@ export const BANK = {
 
 export const CATEGORIES = ['bartender', 'ent', 'pr', 'masseuse', 'spa']
 
+// Two LINE Official Accounts share this one app / database: "night" (bartender / ENT / venue PR) and "spa" (masseuse / spa VIP).
+// Each has its own LIFF app; the one that opened the page decides which group the customer sees first (see lib/oa.js).
+export const GROUPS = { night: ['bartender', 'ent', 'pr'], spa: ['masseuse', 'spa'] }
+export const OA_MODES = {
+  night: { liffId: LIFF_ID },
+  spa: { liffId: import.meta.env.VITE_LIFF_ID_SPA || '2009139681-Rn4bfEY8' },
+}
+
 // ---- Membership (mirrors public.can_view_category in migration_002.sql) ----
 // The database is the authority; this copy only drives UI locks and demo data.
 export const MEMBERSHIP_DAYS = 30

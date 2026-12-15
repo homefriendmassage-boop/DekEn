@@ -8,7 +8,8 @@ import LinkSheet from './LinkSheet'
 // Horizontal strip of the agencies that have girls in this group (tap = that agency's page).
 export function AgencyStrip({ agencies, category, onOpen }) {
   const { t } = useI18n()
-  const list = agencies.filter((a) => a.cats.includes(category))
+  const cats = Array.isArray(category) ? category : [category]       // one category, or every category of a group
+  const list = agencies.filter((a) => cats.some((c) => a.cats.includes(c)))
   if (list.length === 0) return null
   return (
     <div className="pt-3">
@@ -21,7 +22,7 @@ export function AgencyStrip({ agencies, category, onOpen }) {
                 : <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/10 text-2xl">🏢</span>}
               {a.boosted && <span className="-mt-3 rounded-full bg-amber-400 px-1.5 text-[9px] font-extrabold text-black">⭐ {t('agencyFeatured')}</span>}
               <span className="w-full truncate text-center text-[11px] font-semibold">{a.name}</span>
-              {a.girls && <span className="text-[10px] text-neutral-400">{t('agencyGirls', { n: a.girls[category] ?? 0 })}</span>}
+              {a.girls && <span className="text-[10px] text-neutral-400">{t('agencyGirls', { n: cats.reduce((n, c) => n + (a.girls[c] ?? 0), 0) })}</span>}
             </button>
           </li>
         ))}
