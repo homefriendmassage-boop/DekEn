@@ -81,7 +81,7 @@ Deno.serve(async (req) => {
     // 2) Who to remind
     const { user_id, expiring_days } = await req.json().catch(() => ({}))
     const nowIso = new Date().toISOString()
-    let q = admin.from('users').select('id, line_user_id, vendor_id, vip_tier, vip_expires_at').gt('vip_tier', 0)
+    let q = admin.from('users').select('*').gt('vip_tier', 0)
     let dedupeMs = 24 * 3600_000
     if (user_id) {
       q = q.eq('id', user_id)
@@ -112,12 +112,18 @@ Deno.serve(async (req) => {
         if (!vt || !vv) { results.push({ user_id: u.id, status: 'NO_VENDOR_TOKEN' }); continue }
         pushToken = vt as string; pushLiff = vv.liff_id as string; pushTo = pushTo.split(':').pop() as string
       }
+      // everybody else: through the Official Account he used last (Massage Spa or DekEn); the other one when LINE refuses (not a friend there)
+      const spaToken = Deno.env.get('LINE_CHANNEL_ACCESS_TOKEN_SPA') ?? ''
+      const spaLiff = Deno.env.get('LIFF_ID_SPA') ?? '2000157117-rHgcMxPT'
+      if (!u.vendor_id && u.last_oa === 'spa' && spaToken) { pushToken = spaToken; pushLiff = spaLiff }
       const message = buildRenewalFlex({ tier: u.vip_tier, expiresAt: u.vip_expires_at, liffId: pushLiff })
-      const r = await fetch('https://api.line.me/v2/bot/message/push', {
+      const send = (tk: string) => fetch('https://api.line.me/v2/bot/message/push', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${pushToken}`, 'Content-Type': 'application/json', 'X-Line-Retry-Key': crypto.randomUUID() },
+        headers: { Authorization: `Bearer ${tk}`, 'Content-Type': 'application/json', 'X-Line-Retry-Key': crypto.randomUUID() },
         body: JSON.stringify({ to: pushTo, messages: [message] }),
       })
+      let r = await send(pushToken)
+      if (!r.ok && (r.status === 400 || r.status === 403) && !u.vendor_id && spaToken) r = await send(pushToken === token ? spaToken : token)
       if (r.ok) {
         await admin.from('renewal_notices').insert({ user_id: u.id, sent_by: auth.user.id, result: 'SENT' })
         results.push({ user_id: u.id, status: 'SENT' })

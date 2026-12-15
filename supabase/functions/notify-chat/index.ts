@@ -428,10 +428,32 @@ export function buildPaymentFlex(o: { kind: string; tier?: number; until?: strin
 // ---- END pure rules -----------------------------------------------------------------------------
 
 // Who gets the push and through which OA: a vendor's customer is reached by the vendor's OA (his token and LIFF), everybody else by ours.
+// Our two Official Accounts (one LINE Provider, one database): DekEn ("night", the default) and Massage Spa ("spa").
+const PUSH = 'https://api.line.me/v2/bot/message/push'
+const SPA_TOKEN = Deno.env.get('LINE_CHANNEL_ACCESS_TOKEN_SPA') ?? ''
+const SPA_LIFF = Deno.env.get('LIFF_ID_SPA') ?? '2000157117-rHgcMxPT'
+
+// Push through the OA the customer used last. A person who has not added that OA cannot be reached by it (LINE refuses with 400 / 403),
+// so the push is repeated once through our other OA.
+async function pushFetch(init: RequestInit & { headers: Record<string, string> }) {
+  const r = await fetch(PUSH, init)
+  if (r.ok || (r.status !== 400 && r.status !== 403)) return r
+  const used = String(init.headers.Authorization ?? '').replace(/^Bearer\s+/i, '')
+  const central = Deno.env.get('LINE_CHANNEL_ACCESS_TOKEN') ?? ''
+  const other = used === central ? SPA_TOKEN : used === SPA_TOKEN ? central : ''
+  if (!other) return r
+  return fetch(PUSH, { ...init, headers: { ...init.headers, Authorization: `Bearer ${other}`, 'X-Line-Retry-Key': crypto.randomUUID() } })
+}
+
+// Who gets the push and through which OA: a vendor's customer is reached by the vendor's OA (his token and LIFF); everybody else by
+// the OA he used last (Massage Spa or DekEn), DekEn when we do not know.
 async function recipient(admin: ReturnType<typeof createClient>, userId: string, central: { token: string; liffId: string }) {
-  const { data: u } = await admin.from('users').select('line_user_id, vendor_id').eq('id', userId).maybeSingle()
+  const { data: u } = await admin.from('users').select('*').eq('id', userId).maybeSingle()
   if (!u?.line_user_id) return null
-  if (!u.vendor_id) return { lineId: u.line_user_id as string, token: central.token, liffId: central.liffId }
+  if (!u.vendor_id) {
+    if (u.last_oa === 'spa' && SPA_TOKEN) return { lineId: u.line_user_id as string, token: SPA_TOKEN, liffId: SPA_LIFF }
+    return { lineId: u.line_user_id as string, token: central.token, liffId: central.liffId }
+  }
   const { data: tok } = await admin.rpc('vendor_token', { p_vendor: u.vendor_id })
   const { data: v } = await admin.from('vendors').select('liff_id').eq('id', u.vendor_id).maybeSingle()
   if (!tok || !v) return null
@@ -473,7 +495,7 @@ Deno.serve(async (req) => {
     if (!rs || !/^U[0-9a-f]{32}$/.test(rs.lineId)) { await mark('NO_LINE_ID', 'สมาชิกคนนี้ไม่มี LINE id ที่ส่งหาได้'); return json({ ok: true, status: 'NO_LINE_ID' }) }
     const appUrl = Deno.env.get('APP_URL')?.replace(/\/$/, '')
     const message = buildAdminMsgFlex({ text: input.detail ? String(input.detail) : undefined, liffId: rs.liffId, logo: appUrl ? `${appUrl}/dekn-logo.jpg?v=2` : undefined })
-    const r = await fetch('https://api.line.me/v2/bot/message/push', {
+    const r = await pushFetch({
       method: 'POST',
       headers: { Authorization: `Bearer ${rs.token}`, 'Content-Type': 'application/json', 'X-Line-Retry-Key': crypto.randomUUID() },
       body: JSON.stringify({ to: rs.lineId, messages: [message] }),
@@ -487,7 +509,7 @@ Deno.serve(async (req) => {
     if (!rs || !/^U[0-9a-f]{32}$/.test(rs.lineId)) return json({ ok: true, status: 'NO_LINE_ID' })
     const appUrl = Deno.env.get('APP_URL')?.replace(/\/$/, '')
     const message = buildStrikeFlex({ event: String(input.event ?? ''), detail: input.detail ? String(input.detail) : undefined, kind: input.kind ? String(input.kind) : undefined, liffId: rs.liffId, logo: appUrl ? `${appUrl}/dekn-logo.jpg?v=2` : undefined })
-    const r = await fetch('https://api.line.me/v2/bot/message/push', {
+    const r = await pushFetch({
       method: 'POST',
       headers: { Authorization: `Bearer ${rs.token}`, 'Content-Type': 'application/json', 'X-Line-Retry-Key': crypto.randomUUID() },
       body: JSON.stringify({ to: rs.lineId, messages: [message] }),
@@ -501,7 +523,7 @@ Deno.serve(async (req) => {
     const appUrl = Deno.env.get('APP_URL')?.replace(/\/$/, '')
     if (!/^[0-9a-f-]{36}$/i.test(String(input.request_id ?? ''))) return json({ ok: true, status: 'NO_REQUEST' })
     const message = buildSeatFlex({ agency: String(input.detail ?? '').slice(0, 60), requestId: String(input.request_id), liffId: rs.liffId, logo: appUrl ? `${appUrl}/dekn-logo.jpg?v=2` : undefined })
-    const r = await fetch('https://api.line.me/v2/bot/message/push', {
+    const r = await pushFetch({
       method: 'POST',
       headers: { Authorization: `Bearer ${rs.token}`, 'Content-Type': 'application/json', 'X-Line-Retry-Key': crypto.randomUUID() },
       body: JSON.stringify({ to: rs.lineId, messages: [message] }),
@@ -516,7 +538,7 @@ Deno.serve(async (req) => {
     // the tier he holds now (an upgrade or a renewal keeps the higher plan)
     const tier = Math.max(Number(input.tier ?? 0), Number(pu?.vip_tier ?? 0)) || 1
     const message = buildPaymentFlex({ kind: input.kind === 'membership' ? 'membership' : 'topup', tier, until: pu?.vip_expires_at as string | undefined, amount: Number(input.amount ?? 0), liffId: rp.liffId, logo: appUrl ? `${appUrl}/dekn-logo.jpg?v=2` : undefined })
-    const r = await fetch('https://api.line.me/v2/bot/message/push', {
+    const r = await pushFetch({
       method: 'POST',
       headers: { Authorization: `Bearer ${rp.token}`, 'Content-Type': 'application/json', 'X-Line-Retry-Key': crypto.randomUUID() },
       body: JSON.stringify({ to: rp.lineId, messages: [message] }),
@@ -534,7 +556,7 @@ Deno.serve(async (req) => {
     const results: unknown[] = []
     for (const u of (us ?? []) as { line_user_id: string; vendor_id: string | null }[]) {
       if (u.vendor_id || !/^U[0-9a-f]{32}$/.test(String(u.line_user_id))) continue
-      const r = await fetch('https://api.line.me/v2/bot/message/push', {
+      const r = await pushFetch({
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'X-Line-Retry-Key': crypto.randomUUID() },
         body: JSON.stringify({ to: u.line_user_id, messages: [message] }),
@@ -549,7 +571,7 @@ Deno.serve(async (req) => {
     const appUrl = Deno.env.get('APP_URL')?.replace(/\/$/, '')
     const message = buildApprovalFlex({ kind: String(input.kind ?? ''), event: String(input.event ?? ''), detail: input.detail ? String(input.detail) : undefined, liffId: ra.liffId, logo: appUrl ? `${appUrl}/dekn-logo.jpg?v=2` : undefined })
     if (!message) return json({ ok: true, status: 'UNKNOWN_KIND' })
-    const r = await fetch('https://api.line.me/v2/bot/message/push', {
+    const r = await pushFetch({
       method: 'POST',
       headers: { Authorization: `Bearer ${ra.token}`, 'Content-Type': 'application/json', 'X-Line-Retry-Key': crypto.randomUUID() },
       body: JSON.stringify({ to: ra.lineId, messages: [message] }),
@@ -568,7 +590,7 @@ Deno.serve(async (req) => {
     const appUrl = Deno.env.get('APP_URL')?.replace(/\/$/, '')
     const ev = input.event === 'renewed' ? 'renewed' : input.event === 'expiring' ? 'expiring' : 'activated'
     const message = buildPlanFlex({ kind: agency ? 'agency' : 'seller', event: ev, until: exp, liffId: rs.liffId, logo: appUrl ? `${appUrl}/dekn-logo.jpg?v=2` : undefined })
-    const r = await fetch('https://api.line.me/v2/bot/message/push', {
+    const r = await pushFetch({
       method: 'POST',
       headers: { Authorization: `Bearer ${rs.token}`, 'Content-Type': 'application/json', 'X-Line-Retry-Key': crypto.randomUUID() },
       body: JSON.stringify({ to: rs.lineId, messages: [message] }),
@@ -590,7 +612,7 @@ Deno.serve(async (req) => {
     else { const { data: ids } = await admin.rpc('vendor_staff_line_ids', { p_vendor: th.vendor_id }); targets = (ids ?? []) as string[] }
     const results: unknown[] = []
     for (const to of targets.filter((x) => /^U[0-9a-f]{32}$/.test(x))) {
-      const r = await fetch('https://api.line.me/v2/bot/message/push', {
+      const r = await pushFetch({
         method: 'POST',
         headers: { Authorization: `Bearer ${vtoken}`, 'Content-Type': 'application/json', 'X-Line-Retry-Key': crypto.randomUUID() },
         body: JSON.stringify({ to, messages: [message] }),
@@ -620,7 +642,7 @@ Deno.serve(async (req) => {
       if (!card) { results.push({ event: ev, status: 'SKIPPED' }); continue }
       const rcp = card.to === 'worker' ? rw : rc
       if (!rcp || !/^U[0-9a-f]{32}$/.test(rcp.lineId)) { results.push({ event: ev, status: 'NO_LINE_ID' }); continue }
-      const r = await fetch('https://api.line.me/v2/bot/message/push', {
+      const r = await pushFetch({
         method: 'POST',
         headers: { Authorization: `Bearer ${rcp.token}`, 'Content-Type': 'application/json', 'X-Line-Retry-Key': crypto.randomUUID() },
         body: JSON.stringify({ to: rcp.lineId, messages: [card.flex] }),
@@ -639,7 +661,7 @@ Deno.serve(async (req) => {
 
   const appUrl = Deno.env.get('APP_URL')?.replace(/\/$/, '')
   const message = buildChatFlex({ senderName, liffId: to.liffId, threadId: thread_id, logo: appUrl ? `${appUrl}/dekn-logo.jpg?v=2` : undefined })
-  const r = await fetch('https://api.line.me/v2/bot/message/push', {
+  const r = await pushFetch({
     method: 'POST',
     headers: { Authorization: `Bearer ${to.token}`, 'Content-Type': 'application/json', 'X-Line-Retry-Key': crypto.randomUUID() },
     body: JSON.stringify({ to: to.lineId, messages: [message] }),

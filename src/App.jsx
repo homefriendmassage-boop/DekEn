@@ -139,6 +139,7 @@ export default function App() {
         setApplyOnly(isApplyOnly())
         try { await supabase.rpc('release_my_expired_holds') } catch { /* optional */ }   // chat holds that ran out go back to the Wallet
         const meRow = await loadMe()
+        if (oaMode) supabase.rpc('set_my_oa', { p_oa: oaMode }).then(() => {}, () => {})   // notifications go through the OA used last (best effort)
         if (oaMode && meRow?.role !== 'worker') { feedPreloaded.current = true; loadFeed(oaMode) }   // start the home list now, in parallel with the rest of the start-up
         loadSellerSt()
         if (meRow?.role === 'worker') setView('worker')   // providers mostly open the app to take jobs: straight to their own side
