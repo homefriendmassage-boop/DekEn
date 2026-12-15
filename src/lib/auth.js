@@ -115,9 +115,22 @@ export function captureOnlyParam() {
     const state = params.get('liff.state')
     if (state) { const q = state.indexOf('?'); ty = new URLSearchParams(q >= 0 ? state.slice(q) : state).get('type') }
   }
-  try { if (ty === 'night' || ty === 'spa') sessionStorage.setItem('apply_group', ty) } catch { /* storage blocked */ }
+  // &cat=ent (or cat=bartender,pr) -> those sub-categories are pre-ticked; the group follows from them when &type is missing
+  let ct = params.get('cat')
+  if (!ct) {
+    const state = params.get('liff.state')
+    if (state) { const q = state.indexOf('?'); ct = new URLSearchParams(q >= 0 ? state.slice(q) : state).get('cat') }
+  }
+  const cats = (ct ?? '').split(',').map((x) => x.trim()).filter((x) => APPLY_CATS.includes(x))
+  if (cats.length && ty !== 'night' && ty !== 'spa') ty = cats.some((c) => c === 'masseuse' || c === 'spa') && !cats.some((c) => c === 'bartender' || c === 'ent' || c === 'pr') ? 'spa' : 'night'
+  try {
+    if (ty === 'night' || ty === 'spa') sessionStorage.setItem('apply_group', ty)
+    if (cats.length) sessionStorage.setItem('apply_cats', cats.join(','))
+  } catch { /* storage blocked */ }
 }
+const APPLY_CATS = ['bartender', 'ent', 'pr', 'masseuse', 'spa']
 export const presetApplyGroup = () => { try { const g = sessionStorage.getItem('apply_group'); return g === 'night' || g === 'spa' ? g : null } catch { return null } }
+export const presetApplyCats = () => { try { return (sessionStorage.getItem('apply_cats') ?? '').split(',').filter((c) => APPLY_CATS.includes(c)) } catch { return [] } }
 export const isApplyOnly = () => { try { return sessionStorage.getItem('apply_only') === '1' } catch { return false } }
 export const clearApplyOnly = () => { try { sessionStorage.removeItem('apply_only') } catch { /* storage blocked */ } }
 export function takeDraftIntent() {

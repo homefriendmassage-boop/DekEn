@@ -6,7 +6,7 @@ import PhotoManager from './PhotoManager'
 import AgeProof from './AgeProof'
 import { uploadPhoto } from '../lib/photos'
 import WorkerFields, { GROUP_CATEGORIES, emptyProfile, groupOf, profileFromRow, profileToPayload, validateProfile } from './WorkerFields'
-import { clearAgencyCode, getAgencyCode, isOaFriend, presetApplyGroup } from '../lib/auth'
+import { clearAgencyCode, getAgencyCode, isOaFriend, presetApplyCats, presetApplyGroup } from '../lib/auth'
 import { oaUrl } from '../lib/oa'
 import { logoUrl } from '../lib/logo'
 
@@ -23,9 +23,12 @@ export default function WorkerApply({ userId, defaultName }) {
   const { t, catName } = useI18n()
   const [app, setApp] = useState(null)       // latest application row, or null
   const [loading, setLoading] = useState(true)
-  const [form, setForm] = useState({ ...EMPTY, display_name: defaultName ?? '' })
+  const [form, setForm] = useState(() => {
+    const g = presetApplyGroup()
+    return { ...EMPTY, display_name: defaultName ?? '', categories: g ? presetApplyCats().filter((c) => GROUP_CATEGORIES[g].includes(c)) : [] }   // from &cat= in the link
+  })
   const [busy, setBusy] = useState(false)
-  const [prof, setProf] = useState(emptyProfile)
+  const [prof, setProf] = useState(() => (presetApplyCats().includes('pr') && presetApplyGroup() === 'night' ? { ...emptyProfile(), serviceMode: 'shop' } : emptyProfile()))
   const [grp, setGrp] = useState(presetApplyGroup)          // night (bartender / ENT) or spa (masseuse / spa): two separate forms
   const [terms, setTerms] = useState(false)
   const [photos, setPhotos] = useState([])     // my_photos() rows (an existing application)
