@@ -343,6 +343,14 @@ export default function App() {
       const signed = paths.length ? await getSignedUrls(paths) : {}      // reused while still valid: the browser keeps the pictures cached
       setSignedUrls(signed)
       setWorkers(rows)
+      // the member number of each provider (what a customer quotes to the admin); best effort, shown a moment later
+      if (rows.length) {
+        supabase.rpc('worker_numbers', { p_ids: rows.map((w) => w.user_id).slice(0, 200) }).then(({ data: nums }) => {
+          if (!nums?.length) return
+          const m = Object.fromEntries(nums.map((x) => [x.user_id, x.provider_no]))
+          setWorkers((cur) => cur.map((w) => (w.provider_no == null && m[w.user_id] != null ? { ...w, provider_no: m[w.user_id] } : w)))
+        }, () => {})
+      }
     } catch (e) {
       console.error(e)
       showToast(t('errGeneric'))

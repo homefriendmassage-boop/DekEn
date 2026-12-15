@@ -129,7 +129,7 @@ export default function WorkerDetail({ worker: w, onClose, onBook, onAsk, onUnlo
             </ul>
           )}
           <div>
-            <h2 className="text-xl font-bold">{w.display_name}</h2>
+            <h2 className="text-xl font-bold">{w.display_name}{w.provider_no != null && <span className="ml-2 align-middle text-xs font-normal text-neutral-500">No. {w.provider_no}</span>}</h2>
             {rel?.shown && (
               <div className="mt-2 rounded-xl bg-white/5 p-2.5 text-xs ring-1 ring-white/10">
                 <p className="mb-1 font-semibold text-neutral-300">ประวัติการนัดหมาย ภายใน 90 วัน</p>

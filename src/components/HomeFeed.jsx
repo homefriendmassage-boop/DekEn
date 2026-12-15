@@ -161,7 +161,7 @@ function WorkerCard({ worker: w, onUnlock, onDetail, onAsk, onAgency, unread, is
 
       <div className="space-y-2 p-3">
         <div>
-          <h2 className="truncate text-sm font-bold sm:text-base">{w.display_name}</h2>
+          <h2 className="truncate text-sm font-bold sm:text-base">{w.display_name}{w.provider_no != null && <span className="ml-1.5 align-middle text-[10px] font-normal text-neutral-500">#{w.provider_no}</span>}</h2>
           <div className="mt-1 flex flex-wrap gap-1">
             {w.gender && <span className="rounded-full bg-pink-500/20 px-2 py-0.5 text-[10px] font-semibold text-pink-200 sm:text-xs">{t(`gender_${w.gender}`)}</span>}
             {(w.categories ?? [w.category]).map((c) => (
