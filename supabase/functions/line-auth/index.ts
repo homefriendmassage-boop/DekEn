@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
 
     // 1) Let LINE verify the token (signature, expiry, audience). We have two Official Accounts (two LINE Login channels in ONE
     //    Provider): the token may come from either. The vendor case keeps its single channel.
-    const channels = vendorId ? [channelId] : [channelId, Deno.env.get('LINE_CHANNEL_ID_2') ?? '2009139681']
+    const channels = vendorId ? [channelId] : [channelId, Deno.env.get('LINE_CHANNEL_ID_2') ?? '2000157117']
     let verified: { sub: string; name?: string } | null = null
     for (const cid of channels) {
       const verify = await fetch('https://api.line.me/oauth2/v2.1/verify', {

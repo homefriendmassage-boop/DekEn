@@ -806,5 +806,5 @@ No SQL. New uploads also store `<file>-thumb.jpg` (480 px) for both the mosaic a
 
 - `src/lib/oa.js` ดูว่าแอปถูกเปิดจาก OA ไหน: `?oa=night|spa` ต่อท้าย Endpoint URL ของ LIFF หรือ channel id ของ LIFF (`liffClientId`) ถ้าไม่รู้ จะเป็นหน้าเลือก 3 ปุ่มแบบเดิม
 - หน้าแรกของ OA = รายการรวมของกลุ่มนั้น (night = ชงเหล้า/ENT/PR, spa = หมอนวด/สปา VIP) มีชิปกรองประเภท + ปุ่มสลับไปอีก OA
-- `line-auth` รับ ID token จาก 2 channel: `LINE_CHANNEL_ID` และ `LINE_CHANNEL_ID_2` (ค่าเริ่มต้น 2009139681) ต้อง deploy ใหม่
-- LIFF ของ OA spa: `VITE_LIFF_ID_SPA` (ค่าเริ่มต้น 2009139681-Rn4bfEY8)
+- `line-auth` รับ ID token จาก 2 channel: `LINE_CHANNEL_ID` และ `LINE_CHANNEL_ID_2` (ค่าเริ่มต้น 2000157117) ต้อง deploy ใหม่
+- LIFF ของ OA spa: `VITE_LIFF_ID_SPA` (ค่าเริ่มต้น 2000157117-rHgcMxPT)

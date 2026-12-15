@@ -25,7 +25,7 @@ export const CATEGORIES = ['bartender', 'ent', 'pr', 'masseuse', 'spa']
 export const GROUPS = { night: ['bartender', 'ent', 'pr'], spa: ['masseuse', 'spa'] }
 export const OA_MODES = {
   night: { liffId: LIFF_ID },
-  spa: { liffId: import.meta.env.VITE_LIFF_ID_SPA || '2009139681-Rn4bfEY8' },
+  spa: { liffId: import.meta.env.VITE_LIFF_ID_SPA || '2000157117-rHgcMxPT' },
 }
 
 // ---- Membership (mirrors public.can_view_category in migration_002.sql) ----
