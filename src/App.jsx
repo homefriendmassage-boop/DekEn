@@ -68,6 +68,7 @@ export default function App() {
   const [workerTab, setWorkerTab] = useState('self')   // inside the provider side: self | agency
   const [view, setView] = useState('categories')   // categories | feed | worker | agency
   const [category, setCategory] = useState(null)
+  const feedPreloaded = useRef(false)
   const oaMode = getOaMode()                       // 'night' | 'spa' | null: which Official Account opened the app
   const [workers, setWorkers] = useState([])
   const [signedUrls, setSignedUrls] = useState({})     // original_path -> signed URL
@@ -138,6 +139,7 @@ export default function App() {
         setApplyOnly(isApplyOnly())
         try { await supabase.rpc('release_my_expired_holds') } catch { /* optional */ }   // chat holds that ran out go back to the Wallet
         const meRow = await loadMe()
+        if (oaMode && meRow?.role !== 'worker') { feedPreloaded.current = true; loadFeed(oaMode) }   // start the home list now, in parallel with the rest of the start-up
         loadSellerSt()
         if (meRow?.role === 'worker') setView('worker')   // providers mostly open the app to take jobs: straight to their own side
         const inv = getAgencyCode()
@@ -349,7 +351,9 @@ export default function App() {
 
   // Home of an Official Account = its whole group in one list (filter chips inside); the old 3-tile picker stays only when no OA is known.
   useEffect(() => {
-    if (phase === 'ready' && oaMode && view === 'categories') loadFeed(oaMode)
+    if (phase !== 'ready' || !oaMode || view !== 'categories') return
+    if (feedPreloaded.current) { feedPreloaded.current = false; return }      // already started during the boot
+    loadFeed(oaMode)
   }, [phase, oaMode, view, loadFeed])
 
   async function toggleNear() {
