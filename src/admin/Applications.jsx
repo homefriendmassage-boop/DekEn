@@ -1,7 +1,7 @@
 import Compose from './Compose'
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient'
-import { CATEGORIES } from '../config'
+import { CATEGORIES, GROUPS } from '../config'
 import { baht, fmtDateTime } from './format'
 import { PROVINCES } from '../provinces'
 import LinkSheet from '../components/LinkSheet'
@@ -16,6 +16,7 @@ const FILTERS = [['pending', 'รอตรวจ'], ['approved', 'อนุม�
 
 export default function Applications({ onChanged, toast }) {
   const [status, setStatus] = useState('pending')
+  const [side, setSide] = useState('')           // '' all | night | spa : which group of the two Official Accounts
   const [rows, setRows] = useState(null)
   const [sheet, setSheet] = useState(false)   // registration-only link / Flex / QR
   const [pics, setPics] = useState({})         // user id -> LINE profile picture
@@ -46,6 +47,10 @@ export default function Applications({ onChanged, toast }) {
           <button key={id} onClick={() => setStatus(id)}
             className={`rounded-full px-3 py-1 text-sm ${status === id ? 'bg-white text-black' : 'bg-white/10'}`}>{label}</button>
         ))}
+        <span className="mx-1 h-5 w-px bg-white/15" />
+        {[['', 'ทั้งหมด'], ['night', '🍸 เด็กเอน'], ['spa', '💆 สปา']].map(([id, label]) => (
+          <button key={id || 'all'} onClick={() => setSide(id)} className={`rounded-full px-3 py-1 text-sm ${side === id ? 'bg-line text-black' : 'bg-white/10'}`}>{label}</button>
+        ))}
         <button onClick={() => setSheet(true)} className="ml-auto rounded-xl bg-line px-3 py-1.5 text-sm font-bold text-black active:scale-95">🔗 ลิงก์สมัครงาน · Flex · QR</button>
       </div>
       {sheet && (
@@ -63,7 +68,7 @@ export default function Applications({ onChanged, toast }) {
 
       {rows === null ? <p className="py-10 text-center text-neutral-500">กำลังโหลด…</p>
         : rows.length === 0 ? <p className="rounded-2xl bg-white/5 p-6 text-center text-neutral-500">ไม่มีรายการ</p>
-        : <ul className="grid gap-3 md:grid-cols-2">{rows.map((a) => <Card key={a.id} a={a} linePic={pics[a.user_id]} onReview={review} onChanged={load} toast={toast} />)}</ul>}
+        : <ul className="grid gap-3 md:grid-cols-2">{rows.filter((a) => !side || (a.categories ?? []).some((c) => GROUPS[side].includes(c))).map((a) => <Card key={a.id} a={a} linePic={pics[a.user_id]} onReview={review} onChanged={load} toast={toast} />)}</ul>}
     </div>
   )
 }

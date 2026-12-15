@@ -57,7 +57,8 @@ export default function Vendors({ toast }) {
               <p className="text-xs text-neutral-400">LIFF: {v.liff_id} · token: {v.has_token ? '✅ เก็บใน Vault' : '❌ ยังไม่มี'}{v.oa_basic_id ? ` · OA ${v.oa_basic_id}` : ''}</p>
               <div className="flex flex-wrap gap-2">
                 <button onClick={() => copy(endpoint(v.id), 'คัดลอก Endpoint URL แล้ว (ไปใส่ใน LIFF ของเซลล์)')} className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold active:scale-95">📋 Endpoint URL</button>
-                <button onClick={() => setLinkOf(v)} className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold active:scale-95">🔗 ลิงก์ลูกค้า · QR</button>
+                <button onClick={() => setLinkOf({ ...v, side: 'night' })} className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold active:scale-95">🍸 ลิงก์ ชงเหล้า/ENT/PR · QR</button>
+                <button onClick={() => setLinkOf({ ...v, side: 'spa' })} className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold active:scale-95">💆 ลิงก์ หมอนวด/สปา · QR</button>
                 <button onClick={() => test(v)} className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold active:scale-95">🧪 ทดสอบ token</button>
                 <button onClick={() => setStaffOf(v)} className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold active:scale-95">👥 แอดมินเซลล์</button>
                 <button onClick={() => setEditing(v)} className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold active:scale-95">✏️ แก้ไข</button>
@@ -68,7 +69,7 @@ export default function Vendors({ toast }) {
         </ul>
       )}
 
-      {linkOf && <LinkSheet title={`ลิงก์ลูกค้าของ ${linkOf.name}`} intro="ลูกค้าที่เปิดลิงก์/สแกน QR นี้จะเข้าแอปผ่าน OA ของเซลล์" link={`https://liff.line.me/${linkOf.liff_id}`} flex={null} onClose={() => setLinkOf(null)} />}
+      {linkOf && <LinkSheet title={`ลิงก์ลูกค้าของ ${linkOf.name} · ${linkOf.side === 'spa' ? 'หมอนวด/สปา VIP' : 'ชงเหล้า/ENT/PR ร้าน'}`} intro="ลูกค้าที่เปิดลิงก์/สแกน QR นี้จะเข้าแอปผ่าน OA ของเซลล์ และเข้าหน้าของกลุ่มนี้ทันที (ใช้เป็นปุ่มใน Rich Menu ได้ ไม่ต้องเพิ่มเพื่อน OA อื่น)" link={`https://liff.line.me/${linkOf.liff_id}?oa=${linkOf.side}`} flex={null} onClose={() => setLinkOf(null)} />}
       {staffOf && <StaffModal vendor={staffOf} toast={toast} onClose={() => setStaffOf(null)} />}
       {editing && <VendorForm vendor={editing === 'new' ? null : editing} endpoint={endpoint} onClose={() => setEditing(null)} onSaved={(msg) => { setEditing(null); toast(msg); load() }} />}
     </div>

@@ -808,3 +808,7 @@ No SQL. New uploads also store `<file>-thumb.jpg` (480 px) for both the mosaic a
 - หน้าแรกของ OA = รายการรวมของกลุ่มนั้น (night = ชงเหล้า/ENT/PR, spa = หมอนวด/สปา VIP) มีชิปกรองประเภท + ปุ่มสลับไปอีก OA
 - `line-auth` รับ ID token จาก 2 channel: `LINE_CHANNEL_ID` และ `LINE_CHANNEL_ID_2` (ค่าเริ่มต้น 2000157117) ต้อง deploy ใหม่
 - LIFF ของ OA spa: `VITE_LIFF_ID_SPA` (ค่าเริ่มต้น 2000157117-rHgcMxPT)
+
+## เซลล์ OA: 2 ลิงก์เข้าตรงตามกลุ่ม (ใช้ทำปุ่ม Rich Menu)
+
+ลิงก์ LIFF ของเซลล์ต่อท้ายด้วย `?oa=night` (ชงเหล้า/ENT/PR) หรือ `?oa=spa` (หมอนวด/สปา) เช่น `https://liff.line.me/<liff id ของเซลล์>?oa=spa` ลูกค้าเข้าแอปผ่าน OA ของเซลล์และเห็นหน้ารวมของกลุ่มนั้นทันที ปุ่มสลับกลุ่มในหน้านั้นก็อยู่ใน OA ของเซลล์เหมือนเดิม (ไม่พาไปเพิ่มเพื่อน OA อื่น) แอดมิน → เซลล์/OA มีปุ่มคัดลอกลิงก์ทั้งสองแบบ

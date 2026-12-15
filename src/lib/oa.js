@@ -42,8 +42,8 @@ export const oaUrl = () => OA_MODES[getOaMode()]?.oaUrl ?? LINE_OA_URL
 export const oaId = () => OA_MODES[getOaMode()]?.oaId ?? LINE_OA_ID
 
 // Go to the other Official Account's app (its LIFF link). Inside LINE this opens the other LIFF.
-export function openOtherOa(mode) {
-  const url = `https://liff.line.me/${OA_MODES[otherMode(mode)].liffId}?oa=${otherMode(mode)}`     // ?oa= goes through liff.state: the other app opens straight on its own group
+export function openOtherOa(mode, liffId = null) {      // liffId: a seller's own LIFF, so his customer stays in HIS Official Account
+  const url = `https://liff.line.me/${liffId ?? OA_MODES[otherMode(mode)].liffId}?oa=${otherMode(mode)}`     // ?oa= goes through liff.state: the other app opens straight on its own group
   if (USE_MOCK_LIFF) { window.location.search = `?oa=${otherMode(mode)}`; return }
   try { liff.openWindow({ url, external: false }) } catch { window.location.href = url }
 }

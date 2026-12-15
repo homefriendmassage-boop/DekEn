@@ -4,6 +4,7 @@ import liff from '@line/liff'
 import { supabase } from '../supabaseClient'
 import { USE_MOCK_LIFF } from '../config'
 import { getActiveLiffId } from '../lib/vendor'
+import { getOaMode } from '../lib/oa'
 import { useI18n } from '../i18n'
 import { inviteBubble } from '../lib/flex'
 
@@ -26,7 +27,8 @@ export default function ShareModal({ onClose, agencyCode, recruit = false }) {
   }, [agencyCode])
 
   const param = agencyCode ? 'agency' : 'ref'
-  const extra = agencyCode || recruit ? '&only=apply' : ''     // recruit = my own link that brings a friend straight to the application form     // an agency's invitation opens the application form and nothing else
+  const mode = getOaMode()
+  const extra = agencyCode || recruit ? `&only=apply${mode ? `&type=${mode}` : ''}` : ''     // recruit = my own link that brings a friend straight to the application form     // an agency's invitation opens the application form and nothing else
   const link = stats?.code
     ? USE_MOCK_LIFF || !getActiveLiffId()
       ? `${window.location.origin}${window.location.pathname}?${param}=${stats.code}${extra}`
