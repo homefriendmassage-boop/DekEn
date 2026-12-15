@@ -6,7 +6,8 @@ import PhotoManager from './PhotoManager'
 import AgeProof from './AgeProof'
 import { uploadPhoto } from '../lib/photos'
 import WorkerFields, { GROUP_CATEGORIES, emptyProfile, groupOf, profileFromRow, profileToPayload, validateProfile } from './WorkerFields'
-import { clearAgencyCode, getAgencyCode, presetApplyGroup } from '../lib/auth'
+import { clearAgencyCode, getAgencyCode, isOaFriend, presetApplyGroup } from '../lib/auth'
+import { oaUrl } from '../lib/oa'
 import { logoUrl } from '../lib/logo'
 
 const EMPTY = { display_name: '', categories: [], price: '', province: '', district: '', nearby: '', phone: '', line_id: '', note: '' }
@@ -31,6 +32,8 @@ export default function WorkerApply({ userId, defaultName }) {
   const [local, setLocal] = useState([])       // pictures picked before the application exists
   const [error, setError] = useState(null)
   const [note, setNote] = useState(null)
+  const [friend, setFriend] = useState(true)      // follows the Official Account this app belongs to? (a provider must: that is where her notifications come from)
+  useEffect(() => { isOaFriend().then(setFriend) }, [])
   const [unlocked, setUnlocked] = useState(false)   // a sent application is shown greyed out; "แก้ไข" makes it editable until the admin approves
   const topRef = useRef(null)
   const [invite, setInvite] = useState(() => getAgencyCode())   // code from the agency's own link, if any
@@ -70,6 +73,7 @@ export default function WorkerApply({ userId, defaultName }) {
     e.preventDefault()
     setError(null)
     setNote(null)
+    if (!(await isOaFriend())) { setFriend(false); return setError(t('applyNeedFriend')) }
     if (form.categories.length === 0) return setError(t('pickCategory'))
     const bad = validateProfile(prof, grp)
     if (bad) return setError(t(bad))
@@ -244,6 +248,15 @@ export default function WorkerApply({ userId, defaultName }) {
             <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{t('termsLabel')}</span>
           </label>
+        )}
+        {!friend && (
+          <div className="space-y-2 rounded-2xl bg-amber-400/10 p-3 ring-1 ring-amber-400/30">
+            <p className="text-sm font-semibold text-amber-200">{t('applyNeedFriend')}</p>
+            <div className="grid grid-cols-2 gap-2">
+              {oaUrl() && <a href={oaUrl()} className="rounded-xl bg-line py-2 text-center text-sm font-bold text-black active:scale-95">{t('friendGateAdd')}</a>}
+              <button type="button" onClick={async () => { if (await isOaFriend()) { setFriend(true); setError(null) } else setError(t('friendGateStill')) }} className="rounded-xl bg-white/10 py-2 text-sm font-semibold active:scale-95">{t('friendAdded')}</button>
+            </div>
+          </div>
         )}
         {error && <p className="rounded-lg bg-red-500/10 p-2 text-sm text-red-300">{error}</p>}
         {note && !editing && <p className="text-sm text-green-400">{note}</p>}

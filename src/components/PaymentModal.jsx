@@ -1,11 +1,12 @@
 import { HelpBar } from './HelpVideos'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabaseClient'
-import { BANK, LINE_OA_URL, MEMBERSHIP_DAYS, PLAN_META, PROMPTPAY_ID } from '../config'
+import { BANK, MEMBERSHIP_DAYS, PLAN_META, PROMPTPAY_ID } from '../config'
 import { promptPayPayload } from '../lib/promptpay'
 import { useI18n } from '../i18n'
 import { decodeSlipQr } from '../lib/slipQr'
 import { shrinkImage } from '../lib/photos'
+import { oaUrl } from '../lib/oa'
 
 const TOPUP_CHOICES = [100, 300, 500, 1000]
 const KNOWN_ERRORS = ['SLIP_REJECTED', 'WRONG_RECEIVER', 'AMOUNT_MISMATCH', 'DUPLICATE_SLIP', 'NO_PENDING_INTENT',
@@ -175,7 +176,7 @@ export default function PaymentModal({ kind, tier, upgrade, onClose, onPaid, onO
         {!READY ? (
           <div className="mt-4 space-y-3">
             <p className="rounded-xl bg-amber-400/10 p-3 text-sm text-amber-200">{t('payNotConfigured')}</p>
-            {LINE_OA_URL && <a href={LINE_OA_URL} target="_blank" rel="noreferrer" className="block rounded-xl bg-line py-3 text-center font-bold text-black">{t('contactAdmin')}</a>}
+            {oaUrl() && <a href={oaUrl()} target="_blank" rel="noreferrer" className="block rounded-xl bg-line py-3 text-center font-bold text-black">{t('contactAdmin')}</a>}
           </div>
         ) : step === 'choose' ? (
           <div className="mt-4 space-y-4">

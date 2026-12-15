@@ -1,5 +1,5 @@
 import liff from '@line/liff'
-import { OA_MODES, USE_MOCK_LIFF } from '../config'
+import { LINE_OA_ID, LINE_OA_URL, OA_MODES, USE_MOCK_LIFF } from '../config'
 
 // Which of our two Official Accounts opened the app: 'night' | 'spa' | null (a plain browser / unknown: the old category picker).
 // Sources, strongest first: ?oa=night|spa on the LIFF endpoint URL, the LIFF app's channel id (liffClientId, added by LINE), the
@@ -37,9 +37,13 @@ export const oaLiffId = () => { const m = getOaMode(); return m ? OA_MODES[m]?.l
 // Mock mode lets you try both sides with ?oa=spa
 export const otherMode = (mode) => (mode === 'spa' ? 'night' : 'spa')
 
+// The Official Account of the app the user is in: its add-friend link / @id (falls back to the single-OA settings)
+export const oaUrl = () => OA_MODES[getOaMode()]?.oaUrl ?? LINE_OA_URL
+export const oaId = () => OA_MODES[getOaMode()]?.oaId ?? LINE_OA_ID
+
 // Go to the other Official Account's app (its LIFF link). Inside LINE this opens the other LIFF.
 export function openOtherOa(mode) {
-  const url = `https://liff.line.me/${OA_MODES[otherMode(mode)].liffId}`
+  const url = `https://liff.line.me/${OA_MODES[otherMode(mode)].liffId}?oa=${otherMode(mode)}`     // ?oa= goes through liff.state: the other app opens straight on its own group
   if (USE_MOCK_LIFF) { window.location.search = `?oa=${otherMode(mode)}`; return }
   try { liff.openWindow({ url, external: false }) } catch { window.location.href = url }
 }

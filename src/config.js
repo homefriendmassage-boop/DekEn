@@ -24,8 +24,8 @@ export const CATEGORIES = ['bartender', 'ent', 'pr', 'masseuse', 'spa']
 // Each has its own LIFF app; the one that opened the page decides which group the customer sees first (see lib/oa.js).
 export const GROUPS = { night: ['bartender', 'ent', 'pr'], spa: ['masseuse', 'spa'] }
 export const OA_MODES = {
-  night: { liffId: LIFF_ID },
-  spa: { liffId: import.meta.env.VITE_LIFF_ID_SPA || '2000157117-rHgcMxPT' },
+  night: { liffId: LIFF_ID, oaId: '@deken', oaUrl: 'https://line.me/R/ti/p/@deken' },
+  spa: { liffId: import.meta.env.VITE_LIFF_ID_SPA || '2000157117-rHgcMxPT', oaId: '@doc5256u', oaUrl: 'https://line.me/R/ti/p/@doc5256u' },
 }
 
 // ---- Membership (mirrors public.can_view_category in migration_002.sql) ----

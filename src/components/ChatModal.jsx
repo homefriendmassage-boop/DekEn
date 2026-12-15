@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import { useI18n } from '../i18n'
-import { LINE_OA_ID, LINE_OA_URL } from '../config'
+import { oaId, oaUrl } from '../lib/oa'
 
 // Maps the exceptions raised by send_message() to translated text keys.
 const ERROR_KEYS = { MEMBERS_ONLY: 'errMembersOnly', RATE_LIMIT: 'errRate', BAD_MESSAGE: 'errBadMessage', CONTACT_BLOCKED: 'errContact', WORKER_INACTIVE: 'errInactive' }
@@ -163,8 +163,8 @@ export default function ChatModal({ threadId, title, meId, onClose, onTopUp, onR
             {needTopup && onTopUp && <button onClick={onTopUp} className="ml-2 rounded-full bg-line px-3 py-1 font-bold text-black">{t('chatTopUp')}</button>}
             {blockedHint && (
               <div className="mt-2 space-y-1 rounded-lg bg-white/10 p-2 text-neutral-100">
-                <p className="font-semibold">💬 ต้องการติดต่อจริง ๆ? โปรดแชตกับแอดมินที่ LINE DekEn: <span className="font-mono text-green-300">{LINE_OA_ID}</span></p>
-                {LINE_OA_URL && <a href={LINE_OA_URL} target="_blank" rel="noreferrer" className="block rounded-lg bg-line py-1.5 text-center font-bold text-black">เปิด LINE DekEn</a>}
+                <p className="font-semibold">💬 ต้องการติดต่อจริง ๆ? โปรดแชตกับแอดมินที่ LINE: <span className="font-mono text-green-300">{oaId()}</span></p>
+                {oaUrl() && <a href={oaUrl()} target="_blank" rel="noreferrer" className="block rounded-lg bg-line py-1.5 text-center font-bold text-black">เปิด LINE</a>}
               </div>
             )}
           </div>

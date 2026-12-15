@@ -11,7 +11,7 @@ import ProfileSection from './ProfileSection'
 import WorkerJobs from './WorkerJobs'
 import { logoUrl } from '../lib/logo'
 import { clearAgencyCode, getAgencyCode, isOaFriend, takeSeatAnswer } from '../lib/auth'
-import { LINE_OA_URL } from '../config'
+import { oaUrl } from '../lib/oa'
 
 // Provider home: online switch, profile edit, photo upload, live job inbox.
 export default function WorkerDashboard({ userId, onTopUp, me, onWallet, openChat, highlightJob }) {
@@ -157,7 +157,7 @@ export default function WorkerDashboard({ userId, onTopUp, me, onWallet, openCha
         <div className="space-y-2 rounded-2xl bg-amber-400/10 p-3 ring-1 ring-amber-400/30">
           <p className="text-sm font-semibold text-amber-200">{t('onlineNeedFriend')}</p>
           <div className="grid grid-cols-2 gap-2">
-            {LINE_OA_URL && <a href={LINE_OA_URL} className="rounded-xl bg-line py-2 text-center text-sm font-bold text-black active:scale-95">{t('friendGateAdd')}</a>}
+            {oaUrl() && <a href={oaUrl()} className="rounded-xl bg-line py-2 text-center text-sm font-bold text-black active:scale-95">{t('friendGateAdd')}</a>}
             <button onClick={async () => { if (await isOaFriend()) { setFriendGate(false); update({ is_online: true }) } else setError(t('friendGateStill')) }} className="rounded-xl bg-white/10 py-2 text-sm font-semibold active:scale-95">{t('friendAdded')}</button>
           </div>
         </div>
