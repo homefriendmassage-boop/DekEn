@@ -16,6 +16,9 @@ const FILTERS = [['pending', 'รอตรวจ'], ['approved', 'อนุม�
 
 export default function Applications({ onChanged, toast }) {
   const [status, setStatus] = useState('pending')
+  const [q, setQ] = useState('')               // search: name / member no. / phone / LINE id (all statuses)
+  const [qSent, setQSent] = useState('')         // the search actually sent (typing is debounced)
+  useEffect(() => { const h = setTimeout(() => setQSent(q), 350); return () => clearTimeout(h) }, [q])
   const [side, setSide] = useState('')           // '' all | night | spa : which group of the two Official Accounts
   const [rows, setRows] = useState(null)
   const [sheet, setSheet] = useState(false)   // registration-only link / Flex / QR
@@ -23,12 +26,12 @@ export default function Applications({ onChanged, toast }) {
 
   const load = useCallback(async () => {
     setRows(null)
-    const { data, error } = await supabase.rpc('admin_list_applications', { p_status: status })
+    const { data, error } = await supabase.rpc('admin_list_applications', { p_status: status, p_q: qSent.trim() || null })
     if (error) { toast('โหลดไม่สำเร็จ'); return setRows([]) }
     setRows(data ?? [])
     const ids = [...new Set((data ?? []).map((r) => r.user_id).filter(Boolean))]
     if (ids.length) { const { data: p } = await supabase.rpc('admin_user_pictures', { p_ids: ids }); setPics(Object.fromEntries((p ?? []).map((x) => [x.id, x.picture_url]))) }
-  }, [status, toast])
+  }, [status, qSent, toast])
 
   useEffect(() => { load() }, [load])
 
@@ -42,6 +45,8 @@ export default function Applications({ onChanged, toast }) {
 
   return (
     <div className="space-y-4">
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 ค้นหา: ชื่อ / เลขสมาชิก (เช่น 25 หรือ #25) / เบอร์ / LINE ID" className="w-full rounded-xl bg-white/10 px-3 py-2.5 text-sm outline-none ring-1 ring-white/10 focus:ring-line" />
+      {qSent.trim() && <p className="text-xs text-neutral-400">ผลการค้นหา "{qSent.trim()}" ทุกสถานะ · <button onClick={() => { setQ(''); setQSent('') }} className="underline">ล้างการค้นหา</button></p>}
       <div className="flex flex-wrap items-center gap-2">
         {FILTERS.map(([id, label]) => (
           <button key={id} onClick={() => setStatus(id)}
@@ -99,7 +104,7 @@ function Card({ a, linePic, onReview, onChanged, toast }) {
             ? <div className="relative h-24 w-20 shrink-0 overflow-hidden rounded-xl bg-white/10"><img src={linePic} alt="" className="h-full w-full object-cover" /><span className="absolute inset-x-0 bottom-0 bg-black/60 text-center text-[9px]">โปรไฟล์ LINE</span></div>
             : <div className="flex h-24 w-20 shrink-0 items-center justify-center rounded-xl bg-white/10 text-xs text-neutral-500">ไม่มีรูป</div>}
         <div className="min-w-0 text-sm">
-          <p className="truncate text-base font-bold">{a.display_name}</p>
+          <p className="truncate text-base font-bold">{a.display_name} {a.provider_no != null && <span className="ml-1 rounded bg-white/10 px-1.5 py-0.5 align-middle text-[10px] font-semibold text-neutral-300">#{a.provider_no}</span>}{a.status !== 'pending' && <span className="ml-1 align-middle text-[10px] font-semibold text-neutral-400">{a.status === 'approved' ? '✅ อนุมัติแล้ว' : '❌ ไม่ผ่าน'}</span>}</p>
           <p className="flex items-center gap-1.5 truncate text-xs text-neutral-400">{linePic && <img src={linePic} alt="" className="h-5 w-5 shrink-0 rounded-full object-cover" />}บัญชี LINE: {a.user_name ?? '—'}</p>
           <div className="mt-1 flex flex-wrap gap-1">
             {a.categories.filter((c) => CATEGORIES.includes(c)).map((c) => <span key={c} className="rounded-full bg-white/10 px-2 py-0.5 text-[11px]">{CAT[c]}</span>)}

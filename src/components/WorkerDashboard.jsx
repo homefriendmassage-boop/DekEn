@@ -21,6 +21,8 @@ export default function WorkerDashboard({ userId, onTopUp, me, onWallet, openCha
   const [chat, setChat] = useState(openChat ?? null)      // openChat: arrived from a "new message" LINE push
   const [showWd, setShowWd] = useState(false)
   const [recruit, setRecruit] = useState(false)    // my own link that brings a friend to the application form
+  const [memberNo, setMemberNo] = useState(null)       // my provider number (what the admin searches by)
+  useEffect(() => { supabase.rpc('my_provider_no').then(({ data }) => setMemberNo(data ?? null), () => {}) }, [])
   const [friendGate, setFriendGate] = useState(false)   // she must follow the OA to receive job notifications
   const [note, setNote] = useState(null)
   const [invite, setInvite] = useState(() => getAgencyCode())      // invitation link opened earlier
@@ -121,6 +123,7 @@ export default function WorkerDashboard({ userId, onTopUp, me, onWallet, openCha
 
   return (
     <div className="space-y-5 p-4">
+      {memberNo != null && <p className="text-right text-[11px] text-neutral-500">🆔 No. {memberNo}</p>}
       {/* My money: the Bonus wallet is where chat income, commissions and referral rewards land */}
       {me && (
         <section className="space-y-2 rounded-2xl bg-amber-400/10 p-3 ring-1 ring-amber-400/30">
